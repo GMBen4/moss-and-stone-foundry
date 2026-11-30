@@ -1,0 +1,47 @@
+<div class="moss-oracle">
+  <header class="oracle-header">
+    <div class="oracle-heading">
+      <h2>Moss & Stone Oracle</h2>
+      <p>Current Scene: <strong>{{sceneName}}</strong> • GM overview and random rewards.</p>
+    </div>
+  </header>
+
+  <section class="oracle-section">
+    <h3>Adventurers</h3>
+    <div class="oracle-list">
+      {{#each adventurers}}
+      <div class="oracle-row oracle-pc-row">
+        <button type="button" class="oracle-actor" data-oracle-open-token="{{tokenId}}" title="Open {{name}}">
+          <img src="{{img}}" alt="">
+          <span class="oracle-actor-text"><strong>{{name}}</strong>{{#if path}}<small>{{path}}</small>{{/if}}</span>
+        </button>
+        <div class="oracle-strikes"><span>Strikes</span><strong>{{strikes}} / {{maxStrikes}}</strong></div>
+        <div class="oracle-rewards">
+          <button type="button" data-oracle-reward="sammich" data-token-id="{{tokenId}}" data-actor-id="{{actorId}}" title="Give a random Sammich"><i class="fas fa-burger"></i> Sammich</button>
+          <button type="button" data-oracle-reward="whisper" data-token-id="{{tokenId}}" data-actor-id="{{actorId}}" title="Give a random Whisper Stone"><i class="fas fa-gem"></i> Whisper Stone</button>
+        </div>
+      </div>
+      {{else}}
+      <p class="oracle-empty">No Adventurer tokens on the current scene.</p>
+      {{/each}}
+    </div>
+    <p class="oracle-note"><strong>Whisper Stones:</strong> Scholars identify a random stone immediately. Everyone else receives an unidentified stone; the Oracle privately tells the GM what it actually is.</p>
+  </section>
+
+  <section class="oracle-section">
+    <h3>NPCs</h3>
+    <div class="oracle-list">
+      {{#each npcs}}
+      <div class="oracle-row oracle-npc-row">
+        <button type="button" class="oracle-actor" data-oracle-open-token="{{tokenId}}" title="Open {{name}}">
+          <img src="{{img}}" alt="">
+          <span class="oracle-actor-text"><strong>{{name}}</strong><small>{{#if hollowEyes}}Hollow Eyes{{/if}}{{#if hollowTongue}}{{#if hollowEyes}} • {{/if}}Hollow Tongue{{/if}}</small></span>
+        </button>
+        <div class="oracle-strikes"><span>Strikes</span><strong>{{strikes}} / {{maxStrikes}}</strong></div>
+      </div>
+      {{else}}
+      <p class="oracle-empty">No NPC tokens on the current scene.</p>
+      {{/each}}
+    </div>
+  </section>
+</div>

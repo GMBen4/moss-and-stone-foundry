@@ -1,6 +1,6 @@
 const SYSTEM_ID = "moss-and-stone";
-const SYSTEM_VERSION = "1.0.0";
-const STARTER_ITEM_LIBRARY_VERSION = "0.7.1";
+const SYSTEM_VERSION = "1.9.1";
+const STARTER_ITEM_LIBRARY_VERSION = "1.6.0";
 
 function mossCard(title, body, tone = "") {
   const cls = tone ? ` moss-chat-${tone}` : "";
@@ -21,6 +21,593 @@ function showSupplemental3DRoll(roll) {
     console.warn("Moss and Stone | Dice So Nice supplemental roll display failed", err);
   });
 }
+
+
+function mossActorHasInclination(actor, key) {
+  const s = actor?.system ?? {};
+  return [s.inclination1, s.inclination2, s.inclination3].includes(key) && s.suppressedInclination !== key;
+}
+
+function mossHeroDiceBlocked(actor) {
+  if (!actor || actor.type !== "adventurer") return true;
+  if (actor.system?.supplyEffects?.faithless) return true;
+  const enemies = game.combat?.started ? Array.from(game.combat.combatants ?? []).map(c => c.actor).filter(a => a?.type === "enemy") : [];
+  return enemies.some(a => Boolean(a.system?.isHollowEyes) || Boolean(a.system?.isHollowTongue));
+}
+
+function mossKarmaBlocked(actor) {
+  if (!actor || actor.type !== "adventurer") return true;
+  if (mossActorHasInclination(actor, "scarred")) return true;
+  if (game.combat?.started && actor.system?.karmaAvailable === false) return true;
+  const enemies = game.combat?.started ? Array.from(game.combat.combatants ?? []).map(c => c.actor).filter(a => a?.type === "enemy") : [];
+  const hollowTongue = enemies.some(a => Boolean(a.system?.isHollowTongue));
+  if (hollowTongue && actor.system?.path !== "priest") return true;
+  return false;
+}
+
+async function mossAwardFailureKarma(actor, label = "Failed action") {
+  if (!actor || actor.type !== "adventurer") return {awarded:0, limited:false};
+  const combat = game.combat?.started ? game.combat : null;
+  let combatant = null;
+  if (combat) combatant = Array.from(combat.combatants ?? []).find(c => c.actor?.uuid === actor.uuid || c.actor?.id === actor.id || c.actorId === actor.id || c.token?.actorId === actor.id) ?? null;
+  const inCombat = Boolean(combat && combatant);
+  const roundKey = inCombat ? `${combat.id}:${Number(combat.round ?? 0)}` : "";
+  const targets = [actor];
+  if (inCombat) {
+    for (const c of combat.combatants ?? []) {
+      const a = c.actor;
+      if (a?.type === "adventurer" && (a.uuid === actor.uuid || a.id === actor.id || c.actorId === actor.id || c.token?.actorId === actor.id) && !targets.some(t => t.uuid === a.uuid)) targets.push(a);
+    }
+    const alreadyAwarded = targets.some(a => a.getFlag?.(SYSTEM_ID, "failureKarmaRound") === roundKey);
+    if (alreadyAwarded) return {awarded:0, limited:true};
+  }
+  const fruitSando = [actor.system?.activeSammichPreset, actor.system?.activeSammichSecondaryPreset].includes("fruitSando");
+  const award = 1 + (fruitSando ? 1 : 0);
+  const newKarma = Number(actor.system?.karma ?? 0) + award;
+  for (const target of targets) {
+    await target.update({"system.karma":newKarma});
+    if (inCombat && target.setFlag) await target.setFlag(SYSTEM_ID, "failureKarmaRound", roundKey);
+  }
+  ui.notifications.info(`${actor.name} gains ${award} Karma for accepting ${label} failure${fruitSando ? " (Fruit Sando included)" : ""}${inCombat ? " — failure Karma used for this combat round" : ""}.`);
+  return {awarded:award, limited:false};
+}
+
+function mossDecisionHtml(actor, label, result, target) {
+  if (!actor || actor.type !== "adventurer") return "";
+  const actorUuid = actor.uuid;
+  const safeLabel = foundry.utils.escapeHTML(label ?? "Roll");
+  const naturalOne = Number(result) === 1;
+  const karmaBlocked = mossKarmaBlocked(actor);
+  const karma = Number(actor.system?.karma ?? 0);
+  const canHero = Number(result) < Number(target) && Number(actor.system?.heroDice ?? 0) > 0 && !mossHeroDiceBlocked(actor);
+  const showKarma = !naturalOne && Number(result) < Number(target);
+  const karmaUnavailable = karmaBlocked || karma < 1;
+  const karmaClass = karmaUnavailable ? " is-unavailable" : "";
+  const karmaTitle = karmaBlocked ? ` title="Karma is unavailable on this roll"` : karma < 1 ? ` title="No Karma available"` : "";
+  return `<div class="moss-roll-decision" data-actor-uuid="${actorUuid}" data-label="${safeLabel}" data-result="${Number(result)}" data-target="${Number(target)}">
+    <p class="moss-decision-note">${naturalOne ? "Natural 1 — Karma cannot be used. You may accept the failure or spend a Hero Die if available." : "Choose whether to accept the failure, spend Karma, or spend a Hero Die if available."}</p>
+    <span class="moss-chat-actions">
+      <button type="button" class="moss-roll-action" data-action="accept-failure">Accept Failure</button>
+      ${showKarma ? `<button type="button" class="moss-roll-action${karmaClass}" data-action="use-karma"${karmaTitle}>Spend Karma +1</button>` : ""}
+      ${canHero ? `<button type="button" class="moss-roll-action" data-action="use-hero">Use Hero Die</button>` : ""}
+    </span>
+    ${showKarma && karmaBlocked ? `<small class="moss-no-karma-note">Karma is currently unavailable on this roll.</small>` : showKarma && karma < 1 ? `<small class="moss-no-karma-note">No Karma currently available.</small>` : ""}
+  </div>`;
+}
+
+function mossReplaceDecisionFlavor(flavor, actor, label, result, target, statusHtml = "") {
+  let next = String(flavor ?? "");
+  next = next.replace(/<span class="moss-kept-value">.*?<\/span>/s, `<span class="moss-kept-value">${Number(result)}</span>`);
+  const success = Number(result) !== 1 && Number(result) >= Number(target);
+  const successWord = label === "Attack" ? "HIT" : "SUCCESS";
+  const failureWord = label === "Attack" ? "MISS" : "FAILURE";
+  next = next.replace(/<p class="moss-result (?:success|failure)">.*?<\/p>/s, `<p class="moss-result ${success ? "success" : "failure"}">${success ? successWord : failureWord}</p>`);
+  let decision;
+  if (success) {
+    const attackDamage = label === "Attack" ? `<p><strong>Damage:</strong> 1 Strike.</p>${Number(result) === 6 ? mossExplodeHtml(actor, 1, 6) : ""}` : "";
+    decision = `<div class="moss-roll-decision resolved"><p><strong>Success confirmed.</strong>${statusHtml}</p>${attackDamage}</div>`;
+  } else decision = mossDecisionHtml(actor, label, result, target);
+  next = next.replace(/<div class="moss-roll-decision"[\s\S]*?<\/div>/, decision);
+  return next;
+}
+
+
+function mossTokenUuidFromTarget(token) {
+  return token?.document?.uuid ?? token?.uuid ?? "";
+}
+
+function mossSingleAttackTarget(attacker) {
+  const wantedType = attacker?.type === "enemy" ? "adventurer" : "enemy";
+  const targets = Array.from(game.user?.targets ?? []).filter(t => t?.actor?.type === wantedType);
+  return targets.length === 1 ? targets[0] : null;
+}
+
+async function mossShowFloatingDamage(tokenUuid, amount) {
+  const damage = Math.max(0, Number(amount ?? 0));
+  if (!damage || !tokenUuid || !canvas?.ready) return;
+  let tokenDoc = null;
+  try { tokenDoc = await fromUuid(tokenUuid); }
+  catch (err) { console.warn("Moss and Stone | Could not resolve token for floating damage", err); }
+  if (!tokenDoc || tokenDoc.parent?.id !== canvas.scene?.id) return;
+  const token = tokenDoc.object ?? canvas.tokens?.get(tokenDoc.id);
+  if (!token) return;
+  try {
+    await canvas.interface?.createScrollingText?.(token.center, `-${damage}`, {
+      anchor: CONST.TEXT_ANCHOR_POINTS?.CENTER ?? 0,
+      direction: CONST.TEXT_ANCHOR_POINTS?.TOP ?? 1,
+      duration: 1800,
+      distance: 42,
+      fontSize: 30,
+      fill: 0xff6b6b,
+      stroke: 0x111111,
+      strokeThickness: 4,
+      jitter: 0.12
+    });
+  } catch (err) {
+    console.warn("Moss and Stone | Floating damage text failed", err);
+  }
+}
+
+async function mossApplyStrikeDamageAsGM(tokenUuid, amount) {
+  const damage = Math.max(0, Number(amount ?? 0));
+  if (!damage || !tokenUuid) return false;
+  let tokenDoc = null;
+  try { tokenDoc = await fromUuid(tokenUuid); }
+  catch (err) { console.warn("Moss and Stone | Could not resolve damage target", err); }
+  const actor = tokenDoc?.actor;
+  if (!actor) return false;
+  const current = Number(actor.system?.strikes?.value ?? 0);
+  const remaining = Math.max(0, current - damage);
+  await actor.update({"system.strikes.value": remaining});
+
+  // v1.3.5: Defeat is resolved from the exact targeted TokenDocument, not its Actor.
+  // This is important for unlinked/synthetic token actors: the combat participant is the token.
+  if (remaining === 0 && tokenDoc?.id && tokenDoc?.parent?.id) {
+    const sceneId = tokenDoc.parent.id;
+    for (const combat of (game.combats?.contents ?? [])) {
+      if (!combat?.started) continue;
+      const combatSceneId = combat.sceneId ?? combat.scene?.id ?? (typeof combat.scene === "string" ? combat.scene : null);
+      if (combatSceneId !== sceneId) continue;
+
+      // Foundry's public Combat#getCombatantsByToken API is the canonical token -> combatant lookup.
+      let matches = [];
+      try {
+        if (typeof combat.getCombatantsByToken === "function") {
+          matches = Array.from(combat.getCombatantsByToken(tokenDoc) ?? []);
+          if (!matches.length) matches = Array.from(combat.getCombatantsByToken(tokenDoc.id) ?? []);
+        }
+      } catch (err) {
+        console.warn("Moss and Stone | getCombatantsByToken failed", err);
+      }
+      if (!matches.length) {
+        matches = Array.from(combat.combatants ?? []).filter(c => c?.tokenId === tokenDoc.id || c?.token?.id === tokenDoc.id);
+      }
+
+      for (const combatant of matches) {
+        if (!combatant || combatant.isDefeated || combatant.defeated) continue;
+        try {
+          // Update the exact embedded Combatant document.
+          await combat.updateEmbeddedDocuments("Combatant", [{_id: combatant.id, defeated: true}]);
+        } catch (err) {
+          console.warn("Moss and Stone | Could not mark targeted token combatant defeated", err);
+          try { await combatant.update({defeated: true}); }
+          catch (fallbackErr) { console.warn("Moss and Stone | Combatant defeated fallback failed", fallbackErr); }
+        }
+      }
+
+      // Also apply Foundry's configured defeated special status to the synthetic/token actor so
+      // the token gets the same visible overlay as the built-in Mark Defeated control.
+      try {
+        const defeatedStatus = CONFIG?.specialStatusEffects?.DEFEATED;
+        if (defeatedStatus && tokenDoc.actor?.toggleStatusEffect) {
+          await tokenDoc.actor.toggleStatusEffect(defeatedStatus, {active: true, overlay: true});
+        }
+      } catch (err) {
+        console.warn("Moss and Stone | Could not apply defeated token overlay", err);
+      }
+    }
+  }
+
+  await mossShowFloatingDamage(tokenUuid, damage);
+  game.socket?.emit(`system.${SYSTEM_ID}`, {
+    type: "floatingStrikeDamage",
+    sourceUserId: game.user?.id,
+    tokenUuid,
+    amount: damage
+  });
+  return true;
+}
+
+async function mossRequestStrikeDamage(tokenUuid, amount) {
+  const damage = Math.max(0, Number(amount ?? 0));
+  if (!damage || !tokenUuid) return false;
+  if (game.user?.isGM) return mossApplyStrikeDamageAsGM(tokenUuid, damage);
+  const gm = Array.from(game.users ?? []).find(u => u.active && u.isGM);
+  if (!gm) {
+    ui.notifications.warn("Automatic Strike damage needs an active GM. Apply the damage manually.");
+    return false;
+  }
+  game.socket?.emit(`system.${SYSTEM_ID}`, {
+    type: "applyStrikeDamage",
+    gmId: gm.id,
+    requesterId: game.user?.id,
+    tokenUuid,
+    amount: damage
+  });
+  return true;
+}
+
+async function mossResolveActorReference(actorRef) {
+  if (!actorRef) return null;
+  try {
+    const doc = await fromUuid(actorRef);
+    if (!doc) return null;
+    if (doc.documentName === "Token" || doc.constructor?.name === "TokenDocument") return doc.actor ?? null;
+    if (doc.documentName === "Actor" || doc.type) return doc;
+    return doc.actor ?? null;
+  } catch (err) {
+    console.warn("Moss and Stone | Could not resolve Whisper Stone recipient", err);
+    return null;
+  }
+}
+
+async function mossApplyWhisperActorEffectAsGM(actorRef, effectKey, value = true) {
+  const actor = await mossResolveActorReference(actorRef);
+  if (!actor || actor.type !== "adventurer" || !effectKey) return false;
+  await actor.update({[`system.whisperEffects.${effectKey}`]: value});
+  return true;
+}
+
+async function mossRequestWhisperActorEffect(actorRef, effectKey, value = true) {
+  const actor = await mossResolveActorReference(actorRef);
+  if (!actor || actor.type !== "adventurer") return false;
+  if (game.user?.isGM || actor.isOwner) {
+    await actor.update({[`system.whisperEffects.${effectKey}`]: value});
+    return true;
+  }
+  const gm = Array.from(game.users ?? []).find(u => u.active && u.isGM);
+  if (!gm) {
+    ui.notifications.warn("Applying this Whisper Stone to another Adventurer needs an active GM.");
+    return false;
+  }
+  game.socket?.emit(`system.${SYSTEM_ID}`, {
+    type: "applyWhisperActorEffect",
+    gmId: gm.id,
+    requesterId: game.user?.id,
+    actorRef,
+    effectKey,
+    value
+  });
+  return true;
+}
+
+function mossExplodeHtml(actor, strikes, threshold = 6, history = "") {
+  return `<div class="moss-explode-control" data-actor-uuid="${actor?.uuid ?? ""}" data-strikes="${Number(strikes)}" data-threshold="${Number(threshold)}" data-history="${history}">
+    <p><strong>Damage:</strong> <span class="moss-damage-value">${Number(strikes)}</span> Strike${Number(strikes) === 1 ? "" : "s"}</p>
+    ${history ? `<p class="moss-explode-history"><small>Explosion rolls: ${history}</small></p>` : ""}
+    <button type="button" class="moss-roll-action moss-explode-button" data-action="explode-die">Explode Dice</button>
+  </div>`;
+}
+
+
+async function mossNpcContestedResponse(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  const npcName = button.dataset.npcName || "NPC";
+  const attackName = button.dataset.attackName || "Contested Attack";
+  const npcResult = Number(button.dataset.npcResult ?? 0);
+
+  const response = await foundry.applications.api.DialogV2.prompt({
+    window: {title: `${attackName} — Contest`},
+    content: `<div class="moss-contest-dialog">
+      <p><strong>${foundry.utils.escapeHTML(npcName)}</strong> rolled <strong>${npcResult}</strong>.</p>
+      <label>How many d6 are you rolling?<input type="number" name="dice" min="1" max="20" value="1" /></label>
+      <div class="moss-contest-mods">
+        <label><input type="checkbox" name="boon" /> Boon</label>
+        <label><input type="checkbox" name="bane" /> Bane</label>
+      </div>
+      <p><small>Boon and Bane cancel if both are checked.</small></p>
+    </div>`,
+    ok: {
+      label: "Roll Contest",
+      callback: (event, button, dialog) => {
+        const el = dialog.element;
+        return {
+          dice: Math.max(1, Math.min(20, Number(el.querySelector('[name="dice"]')?.value ?? 1))),
+          boon: Boolean(el.querySelector('[name="boon"]')?.checked),
+          bane: Boolean(el.querySelector('[name="bane"]')?.checked)
+        };
+      }
+    }
+  });
+  if (!response) return;
+
+  const net = (response.boon ? 1 : 0) - (response.bane ? 1 : 0);
+  const diceCount = Math.max(1, Number(response.dice) + Math.abs(net));
+  const keepLow = net < 0;
+  const formula = diceCount > 1 ? `${diceCount}d6${keepLow ? "kl1" : "kh1"}` : "1d6";
+  const roll = await (new Roll(formula)).evaluate();
+  const results = roll.dice[0]?.results?.map(r => Number(r.result)) ?? [Number(roll.total ?? 0)];
+  const playerResult = keepLow ? Math.min(...results) : Math.max(...results);
+  const modifierText = net > 0 ? " with Boon" : net < 0 ? " with Bane" : "";
+  const poolText = results.length > 1 ? `${results.join(", ")} → kept ${playerResult}` : `${playerResult}`;
+  let outcome, tone;
+  if (playerResult > npcResult) { outcome = "PLAYER WINS"; tone = "success"; }
+  else if (playerResult < npcResult) { outcome = `${npcName.toUpperCase()} WINS`; tone = "danger"; }
+  else { outcome = "TIE"; tone = ""; }
+
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({user: game.user}),
+    flavor: mossCard(`${attackName} — Contested Result`,
+      `<p><strong>${foundry.utils.escapeHTML(npcName)}</strong>: ${npcResult}</p>
+       <p><strong>${foundry.utils.escapeHTML(game.user?.name ?? "Player")}</strong>: ${Number(response.dice)}d6${modifierText} — ${poolText}</p>
+       <p class="moss-contest-result">${foundry.utils.escapeHTML(outcome)}</p>`, tone)
+  });
+}
+
+
+async function mossNpcArmorResponse(event, message) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.disabled) return;
+  const targetUuid = button.dataset.targetTokenUuid || "";
+  const attackerUuid = button.dataset.attackerTokenUuid || "";
+  const npcName = button.dataset.npcName || "NPC";
+  const attackName = button.dataset.attackName || "Attack";
+  const npcResult = Math.max(1, Number(button.dataset.npcResult ?? 1));
+  const damage = Math.max(1, Number(button.dataset.damage ?? 1));
+
+  const targetDoc = targetUuid ? await fromUuid(targetUuid) : null;
+  const actor = targetDoc?.actor ?? (targetDoc?.documentName === "Actor" ? targetDoc : null);
+  if (!actor || actor.type !== "adventurer") return ui.notifications.warn("Could not find the targeted Adventurer for this Armor Roll.");
+  if (!game.user?.isGM && !actor.isOwner) return ui.notifications.warn(`You do not control ${actor.name}.`);
+  if (!actor.sheet?._rollNpcAttackArmorResponse) return ui.notifications.warn("This Adventurer sheet cannot resolve the Armor Roll.");
+
+  button.disabled = true;
+  try {
+    await actor.sheet._rollNpcAttackArmorResponse({message, npcName, attackName, npcResult, damage, targetTokenUuid:targetUuid, attackerTokenUuid:attackerUuid});
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function mossNpcExplodeAttack(event, message) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (!game.user?.isGM) return ui.notifications.warn("Only the GM can explode an NPC attack die.");
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const npcName = button.dataset.npcName || "NPC";
+    const attackName = button.dataset.attackName || "Attack";
+    const npcResult = Math.max(1, Number(button.dataset.npcResult ?? 6));
+    const targetTokenUuid = button.dataset.targetTokenUuid || "";
+    const attackerTokenUuid = button.dataset.attackerTokenUuid || "";
+    let damage = Math.max(1, Number(button.dataset.damage ?? 1));
+    const prior = String(button.dataset.history || "").split(",").map(x=>x.trim()).filter(Boolean);
+    const roll = await (new Roll("1d6")).evaluate();
+    void showSupplemental3DRoll(roll);
+    const value = Number(roll.total ?? 0);
+    prior.push(String(value));
+    if (value === 6) damage += 1;
+
+    const targetDoc = targetTokenUuid ? await fromUuid(targetTokenUuid) : null;
+    const targetName = targetDoc?.name ?? targetDoc?.actor?.name ?? "target";
+    const history = prior.join(", ");
+    const next = value === 6
+      ? `<p><strong>Critical explosion:</strong> rolled <strong>6</strong>. Pending damage is now <strong>${damage} Strikes</strong>.</p><p><small>Explosion rolls: ${history}</small></p><button type="button" class="moss-npc-explode-button" data-npc-name="${foundry.utils.escapeHTML(npcName)}" data-attack-name="${foundry.utils.escapeHTML(attackName)}" data-npc-result="${npcResult}" data-damage="${damage}" data-history="${history}" data-target-token-uuid="${targetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">Explode Dice</button>`
+      : `<p><strong>Explosion ends:</strong> rolled <strong>${value}</strong>. Pending damage: <strong>${damage} Strike${damage===1?"":"s"}</strong>.</p><p><small>Explosion rolls: ${history}</small></p><button type="button" class="moss-npc-armor-button" data-npc-name="${foundry.utils.escapeHTML(npcName)}" data-attack-name="${foundry.utils.escapeHTML(attackName)}" data-npc-result="${npcResult}" data-damage="${damage}" data-target-token-uuid="${targetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">${foundry.utils.escapeHTML(targetName)}: Roll Armor</button>`;
+
+    let flavor = String(message.flavor ?? "");
+    flavor = flavor.replace(/<div class="moss-npc-defense"[\s\S]*?<\/div>/, `<div class="moss-npc-defense">${next}</div>`);
+    await message.update({flavor});
+  } finally {
+    button.disabled = false;
+  }
+}
+
+
+async function mossUpdateNpcDefenseCard(message, targetTokenUuid, resolvedHtml) {
+  if (game.user?.isGM) {
+    let flavor = String(message.flavor ?? "");
+    flavor = flavor.replace(/<div class="moss-npc-defense"[\s\S]*?<\/div>/, String(resolvedHtml ?? ""));
+    await message.update({flavor});
+    return true;
+  }
+  const gm = Array.from(game.users ?? []).find(u => u.active && u.isGM);
+  if (!gm) return ui.notifications.warn("An active GM is required to resolve this Armor roll.");
+  game.socket?.emit(`system.${SYSTEM_ID}`, {
+    type:"updateNpcDefenseMessage", gmId:gm.id, requesterId:game.user?.id,
+    messageId:message.id, targetTokenUuid, resolvedHtml
+  });
+  return true;
+}
+
+async function mossNpcArmorAcceptHit(event, message) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.disabled) return;
+  const actorUuid = button.dataset.actorUuid || "";
+  const targetTokenUuid = button.dataset.targetTokenUuid || "";
+  const damage = Math.max(1, Number(button.dataset.damage ?? 1));
+  const actor = actorUuid ? await fromUuid(actorUuid) : null;
+  if (!actor || actor.type !== "adventurer") return ui.notifications.warn("Could not find the defending Adventurer.");
+  if (!game.user?.isGM && !actor.isOwner) return ui.notifications.warn(`You do not control ${actor.name}.`);
+  button.disabled = true;
+  try {
+    await mossRequestStrikeDamage(targetTokenUuid, damage);
+    const resolved = `<div class="moss-npc-defense resolved"><p><strong>${foundry.utils.escapeHTML(actor.name)}</strong> accepts the failed Armor Save.</p><p class="moss-contest-result"><strong>HIT — ${damage} STRIKE${damage===1?"":"S"}</strong></p></div>`;
+    await mossUpdateNpcDefenseCard(message, targetTokenUuid, resolved);
+  } finally { button.disabled = false; }
+}
+
+async function mossNpcArmorHeroReroll(event, message) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.disabled) return;
+  const actorUuid = button.dataset.actorUuid || "";
+  const targetTokenUuid = button.dataset.targetTokenUuid || "";
+  const attackerTokenUuid = button.dataset.attackerTokenUuid || "";
+  const npcName = button.dataset.npcName || "NPC";
+  const npcResult = Math.max(1, Number(button.dataset.npcResult ?? 1));
+  const damage = Math.max(1, Number(button.dataset.damage ?? 1));
+  const armorTarget = Math.max(2, Math.min(6, Number(button.dataset.armorTarget ?? 6)));
+  const actor = actorUuid ? await fromUuid(actorUuid) : null;
+  if (!actor || actor.type !== "adventurer") return ui.notifications.warn("Could not find the defending Adventurer.");
+  if (!game.user?.isGM && !actor.isOwner) return ui.notifications.warn(`You do not control ${actor.name}.`);
+  if (mossHeroDiceBlocked(actor)) return ui.notifications.warn("Hero Dice cannot be used right now.");
+  const hero = Number(actor.system?.heroDice ?? 0);
+  if (hero < 1) return ui.notifications.warn("No Hero Dice available.");
+
+  button.disabled = true;
+  try {
+    await actor.update({"system.heroDice":hero-1});
+    const shieldHeroBoon = actor.system?.path === "shieldBearer" && actor.system?.shieldIntact !== false;
+    const formula = shieldHeroBoon ? "2d6kh1" : "1d6";
+    const roll = await (new Roll(formula)).evaluate();
+    void showSupplemental3DRoll(roll);
+    const results = roll.dice[0]?.results?.map(r=>Number(r.result)) ?? [Number(roll.total ?? 0)];
+    const kept = Math.max(...results);
+    const blocked = kept !== 1 && kept >= armorTarget;
+    const notes = [];
+    if (shieldHeroBoon) notes.push("Staying Alive: Hero Die rolled with a Boon");
+
+    if (blocked) {
+      if (kept === 6 && actor.system?.path === "shieldBearer" && actor.system?.shieldIntact !== false && attackerTokenUuid) {
+        await mossRequestStrikeDamage(attackerTokenUuid, 1);
+        notes.push("Extra Defense: 1 Strike returned to attacker");
+      }
+      const noteText = notes.length ? `<p><small>${notes.join(" • ")}</small></p>` : "";
+      const poolText = results.length > 1 ? `${results.join(", ")} → kept ${kept}` : `${kept}`;
+      const resolved = `<div class="moss-npc-defense resolved"><p><strong>${foundry.utils.escapeHTML(actor.name)} — Hero Die:</strong> ${poolText}</p><p>Armor target <strong>${armorTarget}+</strong>. ${foundry.utils.escapeHTML(npcName)} already cleared To Hit.</p><p class="moss-contest-result"><strong>BLOCKED</strong></p>${noteText}</div>`;
+      await mossUpdateNpcDefenseCard(message, targetTokenUuid, resolved);
+      return;
+    }
+
+    const remainingHero = Number(actor.system?.heroDice ?? 0);
+    const canHeroAgain = remainingHero > 0 && !mossHeroDiceBlocked(actor);
+    const poolText = results.length > 1 ? `${results.join(", ")} → kept ${kept}` : `${kept}`;
+    const naturalOneNote = kept === 1 ? `<p><small><strong>Natural 1:</strong> Karma cannot improve this die.</small></p>` : "";
+    const heroAgain = canHeroAgain ? `<button type="button" class="moss-npc-armor-hero-button" data-actor-uuid="${actor.uuid}" data-npc-name="${foundry.utils.escapeHTML(npcName)}" data-npc-result="${npcResult}" data-damage="${damage}" data-armor-target="${armorTarget}" data-target-token-uuid="${targetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">Use Hero Die (${remainingHero})</button>` : "";
+    const pending = `<div class="moss-npc-defense"><p><strong>${foundry.utils.escapeHTML(actor.name)} — Hero Die:</strong> ${poolText}</p><p>Armor target <strong>${armorTarget}+</strong>. ${foundry.utils.escapeHTML(npcName)} already cleared To Hit.</p><p class="moss-contest-result"><strong>ARMOR FAILED</strong></p>${naturalOneNote}<span class="moss-chat-actions"><button type="button" class="moss-npc-armor-accept-button" data-actor-uuid="${actor.uuid}" data-damage="${damage}" data-target-token-uuid="${targetTokenUuid}">Take Hit (${damage})</button>${heroAgain}</span></div>`;
+    await mossUpdateNpcDefenseCard(message, targetTokenUuid, pending);
+  } finally { button.disabled = false; }
+}
+
+Hooks.on("renderChatMessage", (message, html) => {
+  const root = html?.[0] ?? html;
+  if (!root?.querySelectorAll) return;
+  root.querySelectorAll(".moss-npc-contest-button").forEach(button => button.addEventListener("click", mossNpcContestedResponse));
+  root.querySelectorAll(".moss-npc-armor-button").forEach(button => button.addEventListener("click", event => mossNpcArmorResponse(event, message)));
+  root.querySelectorAll(".moss-npc-explode-button").forEach(button => button.addEventListener("click", event => mossNpcExplodeAttack(event, message)));
+  root.querySelectorAll(".moss-npc-armor-accept-button").forEach(button => button.addEventListener("click", event => mossNpcArmorAcceptHit(event, message)));
+  root.querySelectorAll(".moss-npc-armor-hero-button").forEach(button => button.addEventListener("click", event => mossNpcArmorHeroReroll(event, message)));
+  root.querySelectorAll(".moss-scholar-manual-button").forEach(button => button.addEventListener("click", async event => {
+    event.preventDefault(); event.stopPropagation();
+    const wrap = event.currentTarget.closest(".moss-scholar-manual");
+    const actor = wrap?.dataset.actorUuid ? await fromUuid(wrap.dataset.actorUuid) : null;
+    const item = actor?.items?.get(wrap?.dataset.itemId);
+    if (!actor || !item) return ui.notifications.warn("Could not find the Scholar or Whisper Stone for this roll.");
+    if (!game.user?.isGM && !actor.isOwner) return ui.notifications.warn("You do not control this Scholar.");
+    if (actor.system?.path !== "scholar") return ui.notifications.warn("I Read the Manual is a Scholar ability.");
+    if (!item.system?.manualPending) return ui.notifications.info("I Read the Manual has already been resolved for this use.");
+    const roll = await (new Roll("1d6")).evaluate();
+    void showSupplemental3DRoll(roll);
+    const preserved = Number(roll.total) === 6;
+    await item.update({"system.drained":!preserved,"system.manualPending":false});
+    let content = String(message.content ?? "");
+    const resolved = `<div class="moss-scholar-manual resolved"><p><strong>I Read the Manual:</strong> rolled <strong>${roll.total}</strong> — ${preserved ? "the Whisper Stone is not consumed." : "the Whisper Stone is drained."}</p></div>`;
+    content = content.replace(/<div class="moss-scholar-manual"[\s\S]*?<\/div>/, resolved);
+    await message.update({content});
+    actor.sheet?.render(false);
+  }));
+  root.querySelectorAll(".moss-roll-action").forEach(button => button.addEventListener("click", async event => {
+    event.preventDefault(); event.stopPropagation();
+    const action = event.currentTarget.dataset.action;
+    if (action === "explode-die") {
+      const wrap = event.currentTarget.closest(".moss-explode-control");
+      const actor = wrap?.dataset.actorUuid ? await fromUuid(wrap.dataset.actorUuid) : null;
+      const threshold = Number(wrap?.dataset.threshold ?? 6);
+      let strikes = Number(wrap?.dataset.strikes ?? 1);
+      const prior = wrap?.dataset.history ? wrap.dataset.history.split(",").filter(Boolean) : [];
+      const roll = await (new Roll("1d6")).evaluate();
+      void showSupplemental3DRoll(roll);
+      const value = Number(roll.total);
+      prior.push(String(value));
+      const explodes = value >= threshold;
+      if (explodes) {
+        strikes += 1;
+        const damageTargetUuid = message.getFlag?.(SYSTEM_ID, "attackTargetTokenUuid") ?? "";
+        if (damageTargetUuid) await mossRequestStrikeDamage(damageTargetUuid, 1);
+      }
+      let flavor = String(message.flavor ?? "");
+      const replacement = explodes
+        ? mossExplodeHtml(actor, strikes, threshold, prior.join(","))
+        : `<div class="moss-explode-control resolved"><p><strong>Damage:</strong> <span class="moss-damage-value">${strikes}</span> Strike${strikes === 1 ? "" : "s"}</p><p class="moss-explode-history"><small>Explosion rolls: ${prior.join(", ")} — chain ends.</small></p></div>`;
+      flavor = flavor.replace(/<div class="moss-explode-control"[\s\S]*?<\/div>/, replacement);
+      await message.update({flavor});
+      return;
+    }
+
+    const wrap = event.currentTarget.closest(".moss-roll-decision");
+    if (!wrap) return;
+    const actor = await fromUuid(wrap.dataset.actorUuid);
+    if (!actor) return ui.notifications.warn("Could not find the actor for this roll.");
+    const label = wrap.dataset.label || "Roll";
+    let result = Number(wrap.dataset.result ?? 0);
+    const target = Number(wrap.dataset.target ?? 3);
+    let flavor = String(message.flavor ?? "");
+
+    if (action === "accept-failure") {
+      const award = await mossAwardFailureKarma(actor, label);
+      const note = award.limited ? " Failure accepted; this round's failure Karma was already claimed." : ` Failure accepted; gained ${award.awarded} Karma.`;
+      const resolved = `<div class="moss-roll-decision resolved"><p><strong>Failure accepted.</strong>${note}</p></div>`;
+      flavor = flavor.replace(/<div class="moss-roll-decision"[\s\S]*?<\/div>/, resolved);
+      await message.update({flavor});
+      return;
+    }
+
+    if (action === "use-karma") {
+      if (result === 1) return ui.notifications.warn("A natural 1 cannot be improved with Karma.");
+      if (mossKarmaBlocked(actor)) return ui.notifications.warn("Karma cannot be used on this roll right now.");
+      const karma = Number(actor.system?.karma ?? 0);
+      if (karma < 1) return ui.notifications.warn("No Karma available.");
+      await actor.update({"system.karma":karma-1});
+      const wasSuccess = result !== 1 && result >= target;
+      result += 1;
+      const nowSuccess = result !== 1 && result >= target;
+      flavor = mossReplaceDecisionFlavor(flavor, actor, label, result, target, ` 1 Karma spent.`);
+      await message.update({flavor});
+      if (label === "Attack" && !wasSuccess && nowSuccess) {
+        const damageTargetUuid = message.getFlag?.(SYSTEM_ID, "attackTargetTokenUuid") ?? "";
+        if (damageTargetUuid) await mossRequestStrikeDamage(damageTargetUuid, 1);
+      }
+      ui.notifications.info(`${actor.name} spends 1 Karma. Result increased to ${result}.`);
+      return;
+    }
+
+    if (action === "use-hero") {
+      if (mossHeroDiceBlocked(actor)) return ui.notifications.warn("Hero Dice cannot be used right now.");
+      const hero = Number(actor.system?.heroDice ?? 0);
+      if (hero < 1) return ui.notifications.warn("No Hero Dice available.");
+      await actor.update({"system.heroDice":hero-1});
+      const reroll = await (new Roll("1d6")).evaluate();
+      void showSupplemental3DRoll(reroll);
+      result = Number(reroll.total);
+      flavor = mossReplaceDecisionFlavor(flavor, actor, label, result, target, ` Hero Die spent; rerolled to ${result}.`);
+      await message.update({flavor});
+      if (label === "Attack" && result !== 1 && result >= target) {
+        const damageTargetUuid = message.getFlag?.(SYSTEM_ID, "attackTargetTokenUuid") ?? "";
+        if (damageTargetUuid) await mossRequestStrikeDamage(damageTargetUuid, 1);
+      }
+    }
+  }));
+});
 
 
 
@@ -64,6 +651,12 @@ const WHISPER_STONES = {
   root:{label:"Whisper Stone of the Root",table:6,row:6,description:"Moss-covered roots grab up to six nearby targets and hold them in place. Trapped targets must roll a 6 to break free."}
 };
 
+// Beneficial Whisper Stones whose effect may be directed at the user or one targeted allied Adventurer.
+// No target means self; exactly one allied Adventurer target means that ally. Party-wide stones remain party-wide.
+const TARGETABLE_BENEFICIAL_WHISPER_STONES = new Set([
+  "lucky", "buoyancy", "timeShift", "listening", "reflection", "flight", "favoredLight", "vision", "mossWalk"
+]);
+
 const CORRUPTED_POWERS = {
   "": {label:"— Choose Corrupted Power —", description:""},
   loathingLight:{label:"The Loathing of the Light",description:"Control light and darkness: create or remove light, animate shadows, become invisible, or create illusions."},
@@ -73,6 +666,9 @@ const CORRUPTED_POWERS = {
   grievingGreen:{label:"The Grieving of the Green",description:"Command plant life: rapid growth, thorn walls, vine bridges, roots, and other plant manipulation. Corrupted use often harms the plants afterward."},
   silenceUnmaking:{label:"The Silence of the Unmaking",description:"Unmake things taken from the natural world and made into something else. You cannot unmake a tree, but you can unmake a bridge made from it."}
 };
+
+// GM-selected Corrupted Whisper Stone item catalog. These are not random rewards.
+const CORRUPTED_WHISPER_STONES = CORRUPTED_POWERS;
 
 const SAMMICHES = {
   "":{label:"— Choose Sammich —",description:"",table:0,row:0},
@@ -210,8 +806,629 @@ const PREDATOR_ABILITIES = {
 };
 
 
+
+
+// v1.2.0 — Moss & Stone side-based Combat Tracker / Predator initiative
+function mossCombatSide(combatant) {
+  const type = combatant?.actor?.type;
+  if (type === "adventurer") return "adventurer";
+  if (type === "enemy") return "enemy";
+  return "other";
+}
+
+function mossCombatSideLabel(side) {
+  return side === "adventurer" ? "ADVENTURERS" : side === "enemy" ? "ENEMIES" : "OTHER";
+}
+
+function mossCombatReady(combatant, combat) {
+  if (!combatant || !combat) return false;
+  return Number(combatant.getFlag?.(SYSTEM_ID, "actedRound") ?? 0) !== Number(combat.round ?? 0);
+}
+
+async function mossApplyCombatSideOrder(combat, state, pcResult, enemyResult) {
+  if (!combat) return;
+  // v1.7.0: Adventurers always act first. Predator determines the round's
+  // permissions/penalties, not initiative order.
+  const firstSide = "adventurer";
+  const secondSide = "enemy";
+  const round = Math.max(1, Number(combat.round ?? 1));
+
+  const updates = [];
+  for (const c of combat.combatants ?? []) {
+    const side = mossCombatSide(c);
+    let initiative = 0;
+    if (side === firstSide) initiative = 20;
+    else if (side === secondSide) initiative = 10;
+    updates.push({_id:c.id, initiative, [`flags.${SYSTEM_ID}.actedRound`]:0});
+  }
+  if (updates.length) await combat.updateEmbeddedDocuments("Combatant", updates);
+
+  await combat.update({
+    turn: 0,
+    [`flags.${SYSTEM_ID}.sideCombat`]: true,
+    [`flags.${SYSTEM_ID}.firstSide`]: firstSide,
+    [`flags.${SYSTEM_ID}.activeSide`]: firstSide,
+    [`flags.${SYSTEM_ID}.predatorState`]: state,
+    [`flags.${SYSTEM_ID}.playerPredatorResult`]: Number(pcResult ?? 0),
+    [`flags.${SYSTEM_ID}.enemyPredatorResult`]: Number(enemyResult ?? 0),
+    [`flags.${SYSTEM_ID}.predatorResolvedRound`]: round
+  });
+}
+
+async function mossEnsurePredatorRound(combat) {
+  if (!game.user?.isGM || !combat?.started) return;
+  const round = Math.max(1, Number(combat.round ?? 1));
+  if (Number(combat.getFlag?.(SYSTEM_ID, "predatorResolvedRound") ?? 0) === round) return;
+  if (combat.getFlag?.(SYSTEM_ID, "predatorResolving")) return;
+
+  await combat.setFlag(SYSTEM_ID, "predatorResolving", true);
+  try {
+    const combatants = Array.from(combat.combatants ?? []);
+    const adventurer = combatants.find(c => c.actor?.type === "adventurer")?.actor;
+    const party = game.actors?.find(a => a.type === "party") ?? null;
+    const controller = party ?? adventurer;
+    if (!controller?.sheet?._resolvePredatorRound) {
+      ui.notifications?.warn("Moss & Stone could not find a sheet to resolve the Predator Roll.");
+      return;
+    }
+    await controller.sheet._resolvePredatorRound();
+  } finally {
+    await combat.unsetFlag(SYSTEM_ID, "predatorResolving");
+  }
+}
+
+function mossCanEnemySurprise(combat) {
+  if (!combat?.started || !game.user?.isGM) return false;
+  const round = Number(combat.round ?? 1);
+  const activeSide = combat.getFlag?.(SYSTEM_ID, "activeSide") || "adventurer";
+  const firstSide = combat.getFlag?.(SYSTEM_ID, "firstSide") || "adventurer";
+  if (activeSide !== "adventurer" || firstSide !== "adventurer") return false;
+
+  // Surprise is only available before anyone has acted in the current round.
+  return Array.from(combat.combatants ?? []).every(c =>
+    c.isDefeated || Number(c.getFlag?.(SYSTEM_ID, "actedRound") ?? 0) !== round
+  );
+}
+
+async function mossEnemySurprise(combat) {
+  if (!game.user?.isGM || !mossCanEnemySurprise(combat)) {
+    return ui.notifications?.warn("Enemy Surprise can only be used before anyone has acted this round.");
+  }
+
+  const updates = [];
+  for (const c of combat.combatants ?? []) {
+    const side = mossCombatSide(c);
+    const initiative = side === "enemy" ? 20 : side === "adventurer" ? 10 : 0;
+    updates.push({_id: c.id, initiative});
+  }
+  if (updates.length) await combat.updateEmbeddedDocuments("Combatant", updates);
+
+  await combat.unsetFlag(SYSTEM_ID, "spotlightCombatantId");
+  await combat.update({
+    turn: 0,
+    [`flags.${SYSTEM_ID}.firstSide`]: "enemy",
+    [`flags.${SYSTEM_ID}.activeSide`]: "enemy",
+    [`flags.${SYSTEM_ID}.enemySurpriseRound`]: Number(combat.round ?? 1)
+  });
+
+  ui.notifications?.info("Enemy Surprise! Enemies act first this round.");
+  mossRefreshSpotlightTurnMarker(combat);
+}
+
+async function mossAdvanceSideIfComplete(combat) {
+  if (!combat?.started) return;
+  const activeSide = combat.getFlag(SYSTEM_ID, "activeSide") || "adventurer";
+  const firstSide = combat.getFlag(SYSTEM_ID, "firstSide") || "adventurer";
+  const living = Array.from(combat.combatants ?? []).filter(c => mossCombatSide(c) === activeSide && !c.isDefeated);
+  const remaining = living.filter(c => mossCombatReady(c, combat));
+  if (remaining.length) return;
+
+  if (activeSide === firstSide) {
+    const other = firstSide === "adventurer" ? "enemy" : "adventurer";
+    await combat.unsetFlag(SYSTEM_ID, "spotlightCombatantId");
+    await combat.setFlag(SYSTEM_ID, "activeSide", other);
+    ui.notifications?.info(`${mossCombatSideLabel(other)} may act now.`);
+    return;
+  }
+
+  if (game.user?.isGM) await combat.nextRound();
+}
+
+async function mossMarkCombatantActed(combat, combatantId) {
+  const combatant = combat?.combatants?.get?.(combatantId) ?? Array.from(combat?.combatants ?? []).find(c => c.id === combatantId);
+  if (!combatant) return;
+  const side = mossCombatSide(combatant);
+  const activeSide = combat.getFlag(SYSTEM_ID, "activeSide") || "adventurer";
+  if (side !== activeSide) return ui.notifications?.warn(`${mossCombatSideLabel(activeSide)} are acting right now.`);
+  if (!game.user?.isGM && !combatant.actor?.isOwner) return ui.notifications?.warn("You do not control that combatant.");
+  if (!mossCombatReady(combatant, combat)) return;
+
+  // Players normally cannot update the Combat document. Relay their own Done
+  // request to the active GM so the tracker remains player-controlled in play.
+  if (!game.user?.isGM) {
+    const gm = Array.from(game.users ?? []).find(u => u.active && u.isGM);
+    if (!gm) return ui.notifications?.warn("An active GM is required to update combat turns.");
+    game.socket?.emit(`system.${SYSTEM_ID}`, {
+      type: "combatDone",
+      gmId: gm.id,
+      requesterId: game.user?.id,
+      combatId: combat.id,
+      combatantId
+    });
+    return;
+  }
+
+  if (combat.getFlag(SYSTEM_ID, "spotlightCombatantId") === combatantId) {
+    await combat.unsetFlag(SYSTEM_ID, "spotlightCombatantId");
+  }
+  await combatant.setFlag(SYSTEM_ID, "actedRound", Number(combat.round ?? 1));
+  await mossAdvanceSideIfComplete(combat);
+  mossRefreshSpotlightTurnMarker(combat);
+}
+
+function mossRemoveCustomTurnRing(token) {
+  const ring = token?.getChildByName?.("mossTurnRing") ?? token?.children?.find?.(c => c?.name === "mossTurnRing");
+  if (!ring) return;
+  if (ring._mossTicker && canvas?.app?.ticker) canvas.app.ticker.remove(ring._mossTicker);
+  try { ring.destroy({children:true}); } catch (_) { try { token.removeChild(ring); } catch (_) {} }
+}
+
+function mossHideNativeTurnMarkers(combat) {
+  if (!canvas?.ready || !combat) return;
+  for (const c of Array.from(combat.combatants ?? [])) {
+    const token = c?.token?.object ?? canvas?.tokens?.get?.(c?.tokenId ?? c?.token?.id);
+    const marker = token?.turnMarker;
+    if (marker?.mesh) marker.mesh.alpha = 0;
+  }
+}
+
+function mossClearAllTurnRings(combat, {restoreNative=false}={}) {
+  if (!canvas?.ready || !combat) return;
+  for (const c of Array.from(combat.combatants ?? [])) {
+    const token = c?.token?.object ?? canvas?.tokens?.get?.(c?.tokenId ?? c?.token?.id);
+    if (!token) continue;
+    mossRemoveCustomTurnRing(token);
+    if (restoreNative && token.turnMarker?.mesh) token.turnMarker.mesh.alpha = 1;
+    else if (token.turnMarker?.mesh) token.turnMarker.mesh.alpha = 0;
+  }
+}
+
+function mossStyleSpotlightTurnMarker(combat) {
+  if (!canvas?.ready || !combat?.started) return;
+
+  // Moss & Stone owns the combat markers; Foundry's orange individual-turn
+  // spinner is suppressed while side combat is active.
+  mossHideNativeTurnMarkers(combat);
+  mossClearAllTurnRings(combat);
+
+  const activeSide = combat.getFlag?.(SYSTEM_ID, "activeSide") || "adventurer";
+  const spotlightId = combat.getFlag?.(SYSTEM_ID, "spotlightCombatantId") || "";
+  const predatorState = combat.getFlag?.(SYSTEM_ID, "predatorState") || "";
+  const playersWon = predatorState === "win";
+  const green = 0x39C64A;
+  const red = 0xD94A45;
+  const sideColor = activeSide === "enemy" ? red : green;
+  const spotlightColor = 0xFFF0A3;
+
+  for (const c of Array.from(combat.combatants ?? [])) {
+    if (mossCombatSide(c) !== activeSide || c.isDefeated) continue;
+    const token = c?.token?.object ?? canvas?.tokens?.get?.(c?.tokenId ?? c?.token?.id);
+    if (!token) continue;
+
+    const w = Number(token.w ?? token.document?.width ?? 1);
+    const h = Number(token.h ?? token.document?.height ?? 1);
+    const radius = Math.max(18, Math.max(w, h) * 0.58);
+    const line = Math.max(4, Math.min(9, radius * 0.08));
+    const isSpotlight = c.id === spotlightId;
+
+    const ring = new PIXI.Container();
+    ring.name = "mossTurnRing";
+    ring.eventMode = "none";
+    ring.position.set(w / 2, h / 2);
+    ring.zIndex = 9999;
+
+    // Every living token on the active side gets a side ring: green Adventurers, red NPCs.
+    const base = new PIXI.Graphics();
+    base.lineStyle(line, sideColor, 1);
+    base.drawCircle(0, 0, radius);
+    ring.addChild(base);
+
+    // Only Adventurer rings pulse when the party actually won the Predator Roll.
+    // A failed/tied Predator Roll keeps their first turn, but the rings stay flat.
+    if (activeSide === "adventurer" && playersWon) {
+      const glow = new PIXI.Graphics();
+      glow.lineStyle(line * 2.6, green, 0.24);
+      glow.drawCircle(0, 0, radius);
+      ring.addChildAt(glow, 0);
+
+      let t = 0;
+      ring._mossTicker = () => {
+        t += canvas.app.ticker.deltaMS / 1000;
+        const pulse = (Math.sin(t * Math.PI * 2 * 1.15) + 1) / 2;
+        const scale = 1 + (pulse * 0.10);
+        ring.scale.set(scale);
+        glow.alpha = 0.18 + pulse * 0.38;
+        base.alpha = 0.84 + pulse * 0.16;
+      };
+      canvas.app.ticker.add(ring._mossTicker);
+    }
+
+    // Take Turn does not remove the side ring. It adds a clear pointer and
+    // light inner ring so everyone can see which member of the side is acting.
+    if (isSpotlight) {
+      const inner = new PIXI.Graphics();
+      inner.lineStyle(Math.max(2, line * 0.55), spotlightColor, 1);
+      inner.drawCircle(0, 0, Math.max(8, radius - line * 1.7));
+      ring.addChild(inner);
+
+      const pointer = new PIXI.Graphics();
+      pointer.lineStyle(2, 0x3A3218, 0.9);
+      pointer.beginFill(spotlightColor, 1);
+      pointer.moveTo(-10, -radius - 16);
+      pointer.lineTo(10, -radius - 16);
+      pointer.lineTo(0, -radius - 3);
+      pointer.closePath();
+      pointer.endFill();
+      ring.addChild(pointer);
+    }
+
+    token.addChild(ring);
+  }
+}
+
+function mossRefreshSpotlightTurnMarker(combat) {
+  mossStyleSpotlightTurnMarker(combat);
+  requestAnimationFrame(() => {
+    mossStyleSpotlightTurnMarker(combat);
+    requestAnimationFrame(() => mossStyleSpotlightTurnMarker(combat));
+  });
+}
+
+async function mossSpotlightCombatant(combat, combatantId) {
+  const combatant = combat?.combatants?.get?.(combatantId) ?? Array.from(combat?.combatants ?? []).find(c => c.id === combatantId);
+  if (!combatant) return;
+  const activeSide = combat.getFlag(SYSTEM_ID, "activeSide") || "adventurer";
+  if (mossCombatSide(combatant) !== activeSide) return ui.notifications?.warn(`${mossCombatSideLabel(activeSide)} are acting right now.`);
+  if (!game.user?.isGM && !combatant.actor?.isOwner) return ui.notifications?.warn("You do not control that combatant.");
+  if (!mossCombatReady(combatant, combat)) return ui.notifications?.warn(`${combatant.name} has already acted this phase.`);
+
+  // Relay player Take Turn requests to the GM because the spotlight is stored
+  // on the Combat document. This lets players control their own tracker buttons.
+  if (!game.user?.isGM) {
+    const gm = Array.from(game.users ?? []).find(u => u.active && u.isGM);
+    if (!gm) return ui.notifications?.warn("An active GM is required to update combat turns.");
+    game.socket?.emit(`system.${SYSTEM_ID}`, {
+      type: "combatTakeTurn",
+      gmId: gm.id,
+      requesterId: game.user?.id,
+      combatId: combat.id,
+      combatantId
+    });
+    return;
+  }
+
+  await combat.setFlag(SYSTEM_ID, "spotlightCombatantId", combatant.id);
+
+  // Keep Foundry's current turn synchronized for tracker accessibility, while
+  // our own side rings remain the visible initiative language on the canvas.
+  const turns = Array.from(combat.turns ?? []);
+  const turnIndex = turns.findIndex(c => c.id === combatant.id);
+  if (turnIndex >= 0 && Number(combat.turn ?? -1) !== turnIndex) {
+    try { await combat.update({turn: turnIndex}); }
+    catch (err) { console.debug("Moss and Stone | Could not set native combat turn spotlight", err); }
+  }
+
+  mossRefreshSpotlightTurnMarker(combat);
+}
+
+function mossCombatTrackerRoot(html) {
+  return html?.[0] ?? html;
+}
+
+function mossRenderSideCombatTracker(app, html) {
+  const root = mossCombatTrackerRoot(html);
+  const combat = game.combat;
+  if (!root?.querySelector || !combat) return;
+
+  root.querySelectorAll(".moss-side-status").forEach(el => el.remove());
+  const host = root.querySelector(".combat-tracker") || root.querySelector("[data-application-part='combat-tracker']") || root;
+  const status = document.createElement("div");
+  status.className = "moss-side-status";
+
+  if (!combat.started) {
+    status.innerHTML = `<strong>Moss & Stone Side Combat</strong><span>Predator Rolls begin automatically when combat starts.</span>`;
+  } else {
+    const activeSide = combat.getFlag(SYSTEM_ID, "activeSide") || "adventurer";
+    const pc = Number(combat.getFlag(SYSTEM_ID, "playerPredatorResult") ?? 0);
+    const enemy = Number(combat.getFlag(SYSTEM_ID, "enemyPredatorResult") ?? 0);
+    const ready = Array.from(combat.combatants ?? []).filter(c => mossCombatSide(c) === activeSide && !c.isDefeated && mossCombatReady(c, combat)).length;
+    const gmControls = game.user?.isGM
+      ? `<span class="moss-combat-gm-controls"><button type="button" data-moss-combat-action="predator">Roll Predator</button>${mossCanEnemySurprise(combat) ? `<button type="button" data-moss-combat-action="surprise" title="Enemies act before the Adventurers for this round only">Enemy Surprise</button>` : ""}</span>`
+      : "";
+    status.innerHTML = `<strong>Round ${Number(combat.round ?? 1)} · ${mossCombatSideLabel(activeSide)} ACTING</strong><span>Predator: Adventurers ${pc} · Enemies ${enemy} · ${ready} Ready</span>${gmControls}`;
+  }
+  host.prepend(status);
+
+  status.querySelector("[data-moss-combat-action='predator']")?.addEventListener("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    await combat.unsetFlag(SYSTEM_ID, "predatorResolvedRound");
+    await mossEnsurePredatorRound(combat);
+  });
+
+  status.querySelector("[data-moss-combat-action='surprise']")?.addEventListener("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    await mossEnemySurprise(combat);
+  });
+
+  const activeSide = combat.started ? (combat.getFlag(SYSTEM_ID, "activeSide") || "adventurer") : "";
+  root.querySelectorAll(".combatant[data-combatant-id], li[data-combatant-id]").forEach(row => {
+    const id = row.dataset.combatantId;
+    const c = combat.combatants?.get?.(id) ?? Array.from(combat.combatants ?? []).find(x => x.id === id);
+    if (!c) return;
+    row.classList.toggle("moss-side-active", combat.started && mossCombatSide(c) === activeSide);
+    row.classList.toggle("moss-side-acted", combat.started && !mossCombatReady(c, combat));
+    const spotlightId = combat.getFlag(SYSTEM_ID, "spotlightCombatantId") || "";
+    row.classList.toggle("moss-turn-spotlight", combat.started && c.id === spotlightId);
+    row.querySelectorAll(".moss-combat-done, .moss-combat-take-turn, .moss-combat-actions").forEach(el => el.remove());
+    if (!combat.started || mossCombatSide(c) !== activeSide || c.isDefeated || !mossCombatReady(c, combat)) return;
+    if (!game.user?.isGM && !c.actor?.isOwner) return;
+
+    const actions = document.createElement("span");
+    actions.className = "moss-combat-actions";
+
+    const takeTurn = document.createElement("button");
+    takeTurn.type = "button";
+    takeTurn.className = "moss-combat-take-turn";
+    takeTurn.textContent = c.id === spotlightId ? "Acting" : "Take Turn";
+    takeTurn.title = c.id === spotlightId ? `${c.name} is currently acting` : `Highlight ${c.name} as the combatant currently acting`;
+    takeTurn.addEventListener("click", async ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      await mossSpotlightCombatant(combat, id);
+    });
+
+    const done = document.createElement("button");
+    done.type = "button";
+    done.className = "moss-combat-done";
+    done.textContent = "Done";
+    done.title = "Mark this combatant as having acted this side phase";
+    done.addEventListener("click", async ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      await mossMarkCombatantActed(combat, id);
+    });
+
+    actions.append(takeTurn, done);
+    (row.querySelector(".token-name") || row.querySelector(".combatant-controls") || row).append(actions);
+  });
+}
+
+
+function mossRelabelActorCreateDialog(app, html) {
+  const root = html?.[0] ?? html;
+  if (!root?.querySelector) return;
+  const select = root.querySelector('select[name="type"]');
+  if (!select) return;
+
+  const title = String(app?.title ?? app?.options?.window?.title ?? "");
+  const documentName = app?.documentName ?? app?.documentType ?? app?.options?.documentName ?? "";
+  const actorDialog = documentName === "Actor" || /create\s+actor/i.test(title);
+  const itemDialog = documentName === "Item" || /create\s+item/i.test(title);
+  if (actorDialog) {
+    const enemyOption = select.querySelector('option[value="enemy"]');
+    if (enemyOption) enemyOption.textContent = "NPC";
+  }
+  if (itemDialog) {
+    const corruptedOption = select.querySelector('option[value="corruptedWhisperStone"]');
+    if (corruptedOption) corruptedOption.textContent = "Corrupted Whisper Stone";
+  }
+}
+
+let mossOracleApp = null;
+
+function mossOracleStrikes(actor) {
+  const value = Number(actor?.system?.strikes?.value ?? actor?.system?.strikes ?? 0);
+  const max = Number(actor?.system?.strikes?.max ?? value);
+  return {value, max};
+}
+
+function mossRandomCatalogEntry(catalog, {exclude=[]}={}) {
+  const keys = Object.keys(catalog).filter(k => k && !exclude.includes(k));
+  if (!keys.length) return null;
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  return {key, data: catalog[key]};
+}
+
+async function mossGrantOracleSammich(actor) {
+  if (!game.user?.isGM || actor?.type !== "adventurer") return;
+  const picked = mossRandomCatalogEntry(SAMMICHES);
+  if (!picked) return;
+  const {key, data} = picked;
+  await actor.createEmbeddedDocuments("Item", [{
+    name: data.label,
+    type: "sammich",
+    system: {
+      preset: key,
+      description: data.description ?? "",
+      table: Number(data.table ?? 0),
+      row: Number(data.row ?? 0)
+    }
+  }]);
+  await ChatMessage.create({content: mossCard("Oracle — Random Sammich", `<p><strong>${actor.name}</strong> receives <strong>${data.label}</strong>.</p>`, "success")});
+  ui.notifications.info(`${actor.name} receives ${data.label}.`);
+}
+
+function mossOracleWhisperAutoIdentifies(actor) {
+  // Scholar's Whisper Stone Enthusiast identifies stones immediately. Other
+  // identification methods remain available through their normal rules/actions.
+  return actor?.system?.path === "scholar";
+}
+
+async function mossGrantOracleWhisperStone(actor) {
+  if (!game.user?.isGM || actor?.type !== "adventurer") return;
+  const picked = mossRandomCatalogEntry(WHISPER_STONES);
+  if (!picked) return;
+  const {key, data} = picked;
+  const identified = mossOracleWhisperAutoIdentifies(actor);
+  const itemName = identified ? data.label : "Unidentified Whisper Stone";
+  await actor.createEmbeddedDocuments("Item", [{
+    name: itemName,
+    type: "whisperStone",
+    system: {
+      preset: key,
+      description: data.description ?? "",
+      identified,
+      drained: false,
+      table: Number(data.table ?? 0),
+      row: Number(data.row ?? 0)
+    },
+    flags: {[SYSTEM_ID]: {oracleGranted:true, hiddenWhisperName: !identified}}
+  }]);
+
+  if (identified) {
+    await ChatMessage.create({content: mossCard("Oracle — Whisper Stone", `<p><strong>${actor.name}</strong> receives <strong>${data.label}</strong>.</p><p><small>Whisper Stone Enthusiast identifies it immediately.</small></p>`, "success")});
+  } else {
+    await ChatMessage.create({content: mossCard("Oracle — Whisper Stone", `<p><strong>${actor.name}</strong> receives an <strong>Unidentified Whisper Stone</strong>.</p><p><small>Its identity remains hidden until it is identified.</small></p>`, "quiet")});
+    ui.notifications.info(`Oracle result for ${actor.name}: ${data.label}`);
+  }
+}
+
+async function mossRevealWhisperStone(item) {
+  if (!item || item.type !== "whisperStone") return;
+  const preset = item.system?.preset ?? "";
+  const data = WHISPER_STONES[preset];
+  if (!data) return item.update({"system.identified":true});
+  return item.update({
+    "system.identified": true,
+    name: data.label,
+    [`flags.${SYSTEM_ID}.hiddenWhisperName`]: false
+  });
+}
+
+class MossOracle extends Application {
+  static get defaultOptions() {
+    return foundry.utils.mergeObject(super.defaultOptions, {
+      id: "moss-oracle",
+      title: "Moss & Stone Oracle",
+      template: `systems/${SYSTEM_ID}/templates/oracle.hbs`,
+      classes: [SYSTEM_ID, "moss-oracle-window"],
+      width: 650,
+      height: 640,
+      resizable: true
+    });
+  }
+
+  getData(options={}) {
+    const data = super.getData(options);
+    // The Oracle is scene-focused: only tokens on the GM's currently viewed
+    // canvas are listed. Using TokenDocument.actor also supports unlinked NPC
+    // tokens whose current Strikes live on their synthetic Actor.
+    const scene = canvas?.scene ?? null;
+    const tokens = scene ? Array.from(scene.tokens ?? []) : [];
+
+    const adventurers = tokens.filter(token => token.actor?.type === "adventurer").map(token => {
+      const actor = token.actor;
+      const strikes = mossOracleStrikes(actor);
+      return {
+        tokenId: token.id,
+        actorId: actor.id,
+        name: token.name || actor.name,
+        img: token.texture?.src || actor.img,
+        strikes: strikes.value,
+        maxStrikes: strikes.max,
+        path: PATHS[actor.system?.path]?.label ?? actor.system?.path ?? "",
+        isScholar: actor.system?.path === "scholar"
+      };
+    }).sort((a,b) => a.name.localeCompare(b.name));
+
+    const npcs = tokens.filter(token => token.actor?.type === "enemy").map(token => {
+      const actor = token.actor;
+      const strikes = mossOracleStrikes(actor);
+      return {
+        tokenId: token.id,
+        actorId: actor.id,
+        name: token.name || actor.name,
+        img: token.texture?.src || actor.img,
+        strikes: strikes.value,
+        maxStrikes: strikes.max,
+        hollowEyes: Boolean(actor.system?.isHollowEyes),
+        hollowTongue: Boolean(actor.system?.isHollowTongue)
+      };
+    }).sort((a,b) => a.name.localeCompare(b.name));
+
+    return {...data, sceneName: scene?.name ?? "No Scene", adventurers, npcs};
+  }
+
+  activateListeners(html) {
+    super.activateListeners(html);
+    const root = html?.[0] ?? html;
+    if (!root?.querySelectorAll) return;
+    root.querySelectorAll("[data-oracle-open-token]").forEach(el => el.addEventListener("click", ev => {
+      ev.preventDefault();
+      const token = canvas?.scene?.tokens?.get(ev.currentTarget.dataset.oracleOpenToken);
+      token?.actor?.sheet?.render(true);
+    }));
+    root.querySelectorAll("[data-oracle-reward]").forEach(el => el.addEventListener("click", async ev => {
+      ev.preventDefault();
+      const token = canvas?.scene?.tokens?.get(ev.currentTarget.dataset.tokenId);
+      const actor = token?.actor ?? game.actors.get(ev.currentTarget.dataset.actorId);
+      if (!actor) return;
+      ev.currentTarget.disabled = true;
+      try {
+        if (ev.currentTarget.dataset.oracleReward === "sammich") await mossGrantOracleSammich(actor);
+        if (ev.currentTarget.dataset.oracleReward === "whisper") await mossGrantOracleWhisperStone(actor);
+      } finally {
+        ev.currentTarget.disabled = false;
+        this.render(false);
+      }
+    }));
+  }
+}
+
+function mossOpenOracle() {
+  if (!game.user?.isGM) return ui.notifications.warn("The Moss & Stone Oracle is GM-only.");
+  mossOracleApp ??= new MossOracle();
+  mossOracleApp.render(true);
+}
+
+// Keep the GM Oracle permanently handy in Foundry's left-side Token Controls.
+// Foundry v14 exposes Scene Controls as a keyed record, with Token tools under
+// controls.tokens.tools. The Oracle remains GM-only and opens as a button tool.
+Hooks.on("getSceneControlButtons", controls => {
+  if (!game.user?.isGM) return;
+  const tokenControl = controls?.tokens;
+  if (!tokenControl) return;
+  tokenControl.tools ??= {};
+  tokenControl.tools.mossOracle = {
+    name: "mossOracle",
+    title: "Moss & Stone Oracle",
+    icon: "moss-acorn-control-icon",
+    order: Object.keys(tokenControl.tools).length,
+    button: true,
+    visible: true,
+    onChange: () => mossOpenOracle()
+  };
+});
+
+function mossRefreshOracleIfOpen() {
+  if (mossOracleApp?.rendered) mossOracleApp.render(false);
+}
+Hooks.on("updateActor", mossRefreshOracleIfOpen);
+Hooks.on("createActor", mossRefreshOracleIfOpen);
+Hooks.on("deleteActor", mossRefreshOracleIfOpen);
+Hooks.on("createItem", mossRefreshOracleIfOpen);
+Hooks.on("deleteItem", mossRefreshOracleIfOpen);
+Hooks.on("createToken", mossRefreshOracleIfOpen);
+Hooks.on("updateToken", mossRefreshOracleIfOpen);
+Hooks.on("deleteToken", mossRefreshOracleIfOpen);
+Hooks.on("canvasReady", mossRefreshOracleIfOpen);
+
+Hooks.on("renderDocumentCreateDialog", mossRelabelActorCreateDialog);
+Hooks.on("renderDialogV2", mossRelabelActorCreateDialog);
+Hooks.on("renderApplicationV2", mossRelabelActorCreateDialog);
+
 Hooks.once("init", () => {
   console.log(`Moss and Stone | Initializing v${SYSTEM_VERSION}`);
+  game.mossAndStone = game.mossAndStone ?? {};
+  game.mossAndStone.openOracle = mossOpenOracle;
 
   game.settings.register(SYSTEM_ID, "starterItemLibraryVersion", {
     name: "Starter Item Library Version",
@@ -222,20 +1439,25 @@ Hooks.once("init", () => {
     default: ""
   });
 
-  // EZD6 does not use a random initiative roll: Adventurers act first, then enemies,
-  // unless the RR rules that the Adventurers are surprised. Foundry still expects an
-  // initiative value in the Combat Tracker, so expose a deterministic value through
-  // actor roll data and let the normal Roll Initiative button use it.
+  // Moss & Stone uses a single Predator Roll for each side rather than individual
+  // initiative. Foundry still stores initiative numbers internally, but v1.2.0 assigns
+  // those numbers by side after each Predator Roll instead of rolling a d20 per actor.
   class MossAndStoneActor extends Actor {
     getRollData() {
       const data = super.getRollData();
-      data.ezd6Initiative = this.type === "adventurer" ? 10 : this.type === "enemy" ? 5 : 0;
+      data.ezd6Initiative = 0;
       return data;
     }
   }
   CONFIG.Actor.documentClass = MossAndStoneActor;
+  // Keep the established internal `enemy` subtype for backwards compatibility,
+  // but present it to users as NPC everywhere Foundry uses Actor type labels.
+  CONFIG.Actor.typeLabels = CONFIG.Actor.typeLabels ?? {};
+  CONFIG.Actor.typeLabels.enemy = "NPC";
+  CONFIG.Item.typeLabels = CONFIG.Item.typeLabels ?? {};
+  CONFIG.Item.typeLabels.corruptedWhisperStone = "Corrupted Whisper Stone";
   CONFIG.Combat.initiative = CONFIG.Combat.initiative ?? {};
-  CONFIG.Combat.initiative.formula = "@ezd6Initiative";
+  CONFIG.Combat.initiative.formula = "0";
   CONFIG.Combat.initiative.decimals = 0;
 
 
@@ -256,10 +1478,11 @@ Hooks.once("init", () => {
     async getData(options = {}) {
       const context = await super.getData(options);
       context.system = this.item.system;
-      context.itemTypeLabel = ({whisperStone:"Whisper Stone", sammich:"Sammich", tinkerTool:"Tinker Tool"})[this.item.type] ?? this.item.type;
-      const catalog = this.item.type === "whisperStone" ? WHISPER_STONES : this.item.type === "sammich" ? SAMMICHES : TINKER_TOOLS;
+      context.itemTypeLabel = ({whisperStone:"Whisper Stone", corruptedWhisperStone:"Corrupted Whisper Stone", sammich:"Sammich", tinkerTool:"Tinker Tool"})[this.item.type] ?? this.item.type;
+      const catalog = this.item.type === "whisperStone" ? WHISPER_STONES : this.item.type === "corruptedWhisperStone" ? CORRUPTED_WHISPER_STONES : this.item.type === "sammich" ? SAMMICHES : TINKER_TOOLS;
       context.presetOptions = Object.entries(catalog).map(([key,data]) => ({key,label:data.label,selected:this.item.system.preset===key}));
       context.isWhisperStone = this.item.type === "whisperStone";
+      context.isCorruptedWhisperStone = this.item.type === "corruptedWhisperStone";
       context.isSammich = this.item.type === "sammich";
       context.isTinkerTool = this.item.type === "tinkerTool";
       return context;
@@ -286,7 +1509,7 @@ Hooks.once("init", () => {
 
     async _onPreset(event) {
       const key=event.currentTarget.value;
-      const catalog = this.item.type === "whisperStone" ? WHISPER_STONES : this.item.type === "sammich" ? SAMMICHES : TINKER_TOOLS;
+      const catalog = this.item.type === "whisperStone" ? WHISPER_STONES : this.item.type === "corruptedWhisperStone" ? CORRUPTED_WHISPER_STONES : this.item.type === "sammich" ? SAMMICHES : TINKER_TOOLS;
       const data=catalog[key] ?? catalog[""];
       const updates={"system.preset":key,"system.description":data.description ?? ""};
       if (key) updates.name=data.label;
@@ -321,6 +1544,39 @@ Hooks.once("init", () => {
     }
 
     get template() { return `systems/${SYSTEM_ID}/templates/${this.actor.type}-sheet.hbs`; }
+
+    _mossCaptureScrollState() {
+      const root = this.element?.[0] ?? this.element;
+      if (!root?.querySelector) return;
+      const sheet = root.querySelector(".moss-sheet");
+      const windowContent = root.querySelector(".window-content");
+      const sheetBody = root.querySelector(".sheet-body");
+      this._mossSavedScrollState = {
+        sheet: sheet?.scrollTop ?? 0,
+        windowContent: windowContent?.scrollTop ?? 0,
+        sheetBody: sheetBody?.scrollTop ?? 0
+      };
+    }
+
+    _mossRestoreScrollState() {
+      const saved = this._mossSavedScrollState;
+      if (!saved) return;
+      const root = this.element?.[0] ?? this.element;
+      if (!root?.querySelector) return;
+      const sheet = root.querySelector(".moss-sheet");
+      const windowContent = root.querySelector(".window-content");
+      const sheetBody = root.querySelector(".sheet-body");
+      if (sheet) sheet.scrollTop = saved.sheet;
+      if (windowContent) windowContent.scrollTop = saved.windowContent;
+      if (sheetBody) sheetBody.scrollTop = saved.sheetBody;
+    }
+
+    async _render(force = false, options = {}) {
+      this._mossCaptureScrollState();
+      await super._render(force, options);
+      this._mossRestoreScrollState();
+      return this;
+    }
 
     async getData(options = {}) {
       const context = await super.getData(options);
@@ -400,7 +1656,8 @@ Hooks.once("init", () => {
         context.hasSammichGyroAction = activeSammichPresets.includes("gyro");
         context.hasSammichHabeneroAction = activeSammichPresets.includes("habenero");
         context.automaticAbilityNotes = autoNotes.join("\n");
-        context.whisperStoneItems = this.actor.items.filter(i => i.type === "whisperStone").map(i => ({id:i.id,name:i.name,description:i.system.description ?? "",identified:Boolean(i.system.identified),drained:Boolean(i.system.drained)}));
+        context.whisperStoneItems = this.actor.items.filter(i => i.type === "whisperStone").map(i => { const known = Boolean(i.system.identified) || this.actor.system.path === "scholar"; const data = WHISPER_STONES[i.system.preset] ?? null; return {id:i.id,name:known && data ? data.label : (known ? i.name : "Unidentified Whisper Stone"),description:i.system.description ?? "",identified:Boolean(i.system.identified),drained:Boolean(i.system.drained),manualPending:Boolean(i.system.manualPending)}; });
+        context.corruptedWhisperStoneItems = this.actor.items.filter(i => i.type === "corruptedWhisperStone").map(i => ({id:i.id,name:i.name,description:i.system.description ?? ""}));
         context.sammichItems = this.actor.items.filter(i => i.type === "sammich").map(i => ({id:i.id,name:i.name,description:i.system.description ?? ""}));
         context.tinkerToolItems = this.actor.items.filter(i => i.type === "tinkerTool").map(i => ({id:i.id,name:i.name,description:i.system.description ?? "",tier:Number(i.system.tier ?? 1)}));
         context.studentStoneKnowledge = ["scholar","priest","corrupted"].includes(this.actor.system.path);
@@ -435,7 +1692,7 @@ Hooks.once("init", () => {
         const scarredChoices = [
           ["", "— Choose action type —"], ["melee", "Melee Attacks"], ["ranged", "Ranged Attacks"],
           ["armor", "Armor Saves"], ["miraculous", "Miraculous Saves"], ["predator", "Predator Roll"],
-          ["checks", "General Checks"], ["manual", "Other / Manual"]
+          ["checks", "General Checks"]
         ];
         context.scarredBoon1Options = scarredChoices.map(([key,label]) => ({key,label,selected:this.actor.system.scarredBoon1===key}));
         context.scarredBoon2Options = scarredChoices.map(([key,label]) => ({key,label,selected:this.actor.system.scarredBoon2===key}));
@@ -466,7 +1723,7 @@ Hooks.once("init", () => {
         const currentCombatIdForSwarm = game.combat?.started ? game.combat.id : "";
         context.swarmFistReady = !currentCombatIdForSwarm || this.actor.system.swarmFistOfFuryCombatId !== currentCombatIdForSwarm;
         context.poisonKitUses = Math.max(0, Math.min(6, Number(this.actor.system.poisonKitUses ?? 6)));
-        context.harvesterCoatingLabel = this.actor.system.harvesterCoating === "damage" ? "Extra Damage primed" : this.actor.system.harvesterCoating === "bane" ? "Bane primed" : "None";
+        context.harvesterCoatingLabel = this.actor.system.harvesterCoating === "damage" ? "Extra Damage" : this.actor.system.harvesterCoating === "bane" ? "Bane" : "None";
         context.harvestUses = Math.max(0, Number(this.actor.system.harvestUses ?? 0));
         context.harvestedToolLabel = this.actor.system.harvestedTool === "offense" ? "Offensive Tool (+2 Boons)" : this.actor.system.harvestedTool === "defense" ? "Defensive Tool (+2 Boons)" : "None";
       }
@@ -496,6 +1753,8 @@ Hooks.once("init", () => {
 
       root.querySelectorAll("[data-roll]").forEach(button => button.addEventListener("click", event => this._onRoll(event)));
       root.querySelectorAll("[data-attack]").forEach(button => button.addEventListener("click", event => this._onAttack(event)));
+      root.querySelectorAll("[data-npc-attack-action]").forEach(button => button.addEventListener("click", event => this._onNpcAttackAction(event)));
+      root.querySelectorAll("[data-npc-attack-field]").forEach(field => field.addEventListener("change", event => this._onNpcAttackField(event)));
       root.querySelectorAll("[data-adjust]").forEach(button => button.addEventListener("click", event => this._onAdjust(event)));
       root.querySelectorAll("[data-autofill]").forEach(field => field.addEventListener("change", event => this._onAutofill(event)));
       root.querySelectorAll("[data-reference-select]").forEach(field => field.addEventListener("change", event => this._onReferenceSelect(event)));
@@ -521,7 +1780,7 @@ Hooks.once("init", () => {
       root.querySelectorAll("[data-inclination-action]").forEach(button => button.addEventListener("click", event => this._onInclinationAction(event)));
       root.querySelectorAll("[data-scarred-config]").forEach(field => field.addEventListener("change", event => this._onScarredConfigChange(event)));
       root.querySelectorAll("input[name], textarea[name], select[name]").forEach(field => {
-        if (!field.dataset.autofill && !field.dataset.referenceSelect && !field.dataset.frogConfig && !field.dataset.scarredConfig) field.addEventListener("change", event => this._onFieldChange(event));
+        if (!field.dataset.autofill && !field.dataset.referenceSelect && !field.dataset.frogConfig && !field.dataset.scarredConfig && !field.dataset.npcAttackField) field.addEventListener("change", event => this._onFieldChange(event));
       });
     }
 
@@ -536,6 +1795,15 @@ Hooks.once("init", () => {
       return this._allInclinations(actor).filter(i => i !== suppressed);
     }
 
+    _targetToHit(actor) {
+      if (!actor) return 3;
+      let target = Math.max(2, Math.min(6, Number(actor.system?.toHit ?? 3)));
+      // Combat Tested has always made this Adventurer harder to hit. Preserve that
+      // automatic rule while the editable To Hit field remains the actor's baseline.
+      if (actor.type === "adventurer" && this._activeInclinations(actor).includes("combatTested")) target = Math.max(target, 4);
+      return target;
+    }
+
     _scarredBoonCount(type, actor = this.actor) {
       if (!this._activeInclinations(actor).includes("scarred")) return 0;
       return [actor.system.scarredBoon1, actor.system.scarredBoon2].filter(v => v === type).length;
@@ -548,7 +1816,7 @@ Hooks.once("init", () => {
       const value = field?.value ?? "";
       if (!path) return;
       const other = path.endsWith("1") ? String(this.actor.system.scarredBoon2 ?? "") : String(this.actor.system.scarredBoon1 ?? "");
-      if (value && value !== "manual" && value === other) {
+      if (value && value === other) {
         ui.notifications.warn("Scarred grants Boons to two action types. Choose two different types; its Boons can stack with other sources.");
         return this.render(false);
       }
@@ -964,7 +2232,6 @@ Hooks.once("init", () => {
     }
 
     async _swarmMasterBugFu() {
-      const target = Math.min(6, Math.max(2, Number(this.actor.system.attackTarget ?? 3)));
       const roll = await (new Roll("1d6")).evaluate();
       const result = Number(roll.total);
       const hit = result === 6;
@@ -982,7 +2249,7 @@ Hooks.once("init", () => {
       }
       const critText = hit ? `<br><strong>CRIT!</strong>${confirms.length ? ` Confirmation rolls: ${confirms.join(", ")}.` : ""}` : "";
       const damageText = hit ? `<br>Damage: <strong>${strikes} Strike${strikes===1?"":"s"}</strong>` : "";
-      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:`<strong>${this.actor.name} — Bug-Fu</strong><br>Extra melee attack; only a natural 6 hits.<br>Rolled <strong>${result}</strong> — <strong>${hit?"HIT":"MISS"}</strong>${critText}${damageText}<br><small>Current normal Attack TN is ${target}+, but Bug-Fu specifically only hits on a 6.</small>`});
+      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:`<strong>${this.actor.name} — Bug-Fu</strong><br>Extra melee attack; only a natural 6 hits.<br>Rolled <strong>${result}</strong> — <strong>${hit?"HIT":"MISS"}</strong>${critText}${damageText}<br><small>Bug-Fu specifically only hits on a natural 6, regardless of the target's To Hit.</small>`});
     }
 
     async _swarmMasterSwarmStrike() {
@@ -990,7 +2257,9 @@ Hooks.once("init", () => {
       if (s.supplyEffects?.noAmmo) {
         // Swarm Strike uses the swarm, not ammunition; intentionally ignore No Ammo.
       }
-      const target = Math.min(6, Math.max(2, Number(s.attackTarget ?? 3)));
+      const targetToken = mossSingleAttackTarget(this.actor);
+      if (!targetToken) return ui.notifications.warn("Target exactly one NPC before using Swarm Strike.");
+      const target = this._targetToHit(targetToken.actor);
       let boons = 0, banes = 0;
       const notes = ["Swarm Strike: cannot crit"];
       if (s.whisperEffects?.lucky) { boons += 1; notes.push("Whisper Stone of the Lucky: +1 Boon"); }
@@ -1005,14 +2274,18 @@ Hooks.once("init", () => {
       let hit = kept === 1 ? false : (kept === 6 ? true : kept >= target);
       if (this._activeSammichPresets().includes("ghostPepper")) { hit = true; notes.push("Ghost Pepper Stack: attack automatically hits"); }
       const poolText = net===0?"1d6":net>0?`${diceCount}d6 keep highest`:`${diceCount}d6 keep lowest`;
+      if (!hit) await this._awardFailureKarma(this.actor, "Swarm Strike");
       await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:`<strong>${this.actor.name} — Swarm Strike</strong> (target ${target}+)<br>${poolText}; kept <strong>${kept}</strong><br><strong>${hit?"HIT":"MISS"}</strong>${hit?"<br>Damage: <strong>1 Strike</strong>":""}<br><small>${notes.join(" • ")}</small>`});
+      if (hit) await mossRequestStrikeDamage(mossTokenUuidFromTarget(targetToken), 1);
     }
 
     async _swarmMasterFistOfFury() {
       const combat = game.combat;
       if (!combat?.started) return ui.notifications.warn("Fist of Fury can only be used during an active combat encounter.");
       if (this.actor.system.swarmFistOfFuryCombatId === combat.id) return ui.notifications.warn("Fist of Fury has already been used in this combat.");
-      const target = Math.min(6, Math.max(2, Number(this.actor.system.attackTarget ?? 3)));
+      const targetToken = mossSingleAttackTarget(this.actor);
+      if (!targetToken) return ui.notifications.warn("Target exactly one NPC before using Fist of Fury.");
+      const target = this._targetToHit(targetToken.actor);
       const roll = await (new Roll("3d6")).evaluate();
       const results = roll.dice[0]?.results?.map(r=>r.result) ?? [];
       let totalStrikes = 0;
@@ -1036,7 +2309,11 @@ Hooks.once("init", () => {
         rows.push(`<li>Attack ${i+1}: <strong>${die}</strong> — <strong>${hit?"HIT":"MISS"}</strong>${hit?` — ${strikes} Strike${strikes===1?"":"s"}`:""}${confirms.length?` (confirmations: ${confirms.join(", ")})`:""}</li>`);
       }
       await this.actor.update({"system.swarmFistOfFuryCombatId": combat.id});
-      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:mossCard("Fist of Fury",`<p>Three independent attacks against TN <strong>${target}+</strong>.</p><ul>${rows.join("")}</ul><p><strong>Total Strikes: ${totalStrikes}</strong></p><p><small>Karma may be applied to the individual attack dice manually. Fist of Fury is now used for this combat.</small></p>`,totalStrikes?"success":"danger")});
+      if (results.some(die => !(Number(die) === 6 || (Number(die) !== 1 && Number(die) >= target)))) {
+        await this._awardFailureKarma(this.actor, "Fist of Fury");
+      }
+      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:mossCard("Fist of Fury",`<p>Three independent attacks against <strong>${foundry.utils.escapeHTML(targetToken.name ?? targetToken.actor?.name ?? "NPC")}</strong> (To Hit <strong>${target}+</strong>).</p><ul>${rows.join("")}</ul><p><strong>Total Strikes: ${totalStrikes}</strong></p><p><small>Karma may be applied to the individual attack dice manually. Fist of Fury is now used for this combat.</small></p>`,totalStrikes?"success":"danger")});
+      if (totalStrikes > 0) await mossRequestStrikeDamage(mossTokenUuidFromTarget(targetToken), totalStrikes);
       this.render(false);
     }
 
@@ -1302,7 +2579,9 @@ Hooks.once("init", () => {
       }
 
       if (action === "bite") {
-        const target = Math.min(6, Math.max(2, Number(s.attackTarget ?? 3)));
+        const targetToken = mossSingleAttackTarget(this.actor);
+        if (!targetToken) return ui.notifications.warn("Target exactly one NPC before using Reptile Bite.");
+        const target = this._targetToHit(targetToken.actor);
         const roll = await (new Roll("2d6kh1")).evaluate();
         const results = roll.dice[0]?.results?.map(r=>r.result) ?? [roll.total];
         const kept = Math.max(...results);
@@ -1319,7 +2598,9 @@ Hooks.once("init", () => {
             else confirming = false;
           }
         }
-        await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}), flavor:mossCard("Trusted Companion — Reptile Bite", `<p>Target <strong>${target}+</strong></p><p>2d6 keep highest (Trusted Companion Boon): ${results.join(", ")} → <strong>${kept}</strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "HIT" : "MISS"}</p>${success ? `<p>Damage: <strong>${strikes} Strike${strikes===1?"":"s"}</strong></p>` : ""}${confirms.length ? `<p>Crit confirmations: ${confirms.join(", ")}</p>` : ""}<p><small>The reptile shares your attack action; this bite is the attack action for the turn.</small></p>`, success ? "success" : "danger")});
+        if (!success) await this._awardFailureKarma(this.actor, "Reptile Bite");
+        await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}), flavor:mossCard("Trusted Companion — Reptile Bite", `<p>Target <strong>${foundry.utils.escapeHTML(targetToken.name ?? targetToken.actor?.name ?? "NPC")}</strong> — To Hit <strong>${target}+</strong></p><p>2d6 keep highest (Trusted Companion Boon): ${results.join(", ")} → <strong>${kept}</strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "HIT" : "MISS"}</p>${success ? `<p>Damage: <strong>${strikes} Strike${strikes===1?"":"s"}</strong></p>` : ""}${confirms.length ? `<p>Crit confirmations: ${confirms.join(", ")}</p>` : ""}<p><small>The reptile shares your attack action; this bite is the attack action for the turn.</small></p>`, success ? "success" : "danger")});
+        if (success && strikes > 0) await mossRequestStrikeDamage(mossTokenUuidFromTarget(targetToken), strikes);
         return;
       }
 
@@ -1609,6 +2890,86 @@ Hooks.once("init", () => {
       }
     }
 
+    _npcAttacks() {
+      return Array.isArray(this.actor.system?.attacks) ? foundry.utils.deepClone(this.actor.system.attacks) : [];
+    }
+
+    async _onNpcAttackField(event) {
+      if (this.actor.type !== "enemy") return;
+      const row = event.currentTarget.closest("[data-npc-attack-index]");
+      const index = Number(row?.dataset.npcAttackIndex ?? -1);
+      const field = event.currentTarget.dataset.npcAttackField;
+      const attacks = this._npcAttacks();
+      if (!attacks[index] || !field) return;
+      let value;
+      if (event.currentTarget.type === "checkbox") value = Boolean(event.currentTarget.checked);
+      else if (event.currentTarget.type === "number") value = Math.max(1, Math.min(20, Number(event.currentTarget.value || 1)));
+      else value = String(event.currentTarget.value ?? "");
+      attacks[index][field] = value;
+      await this.actor.update({"system.attacks": attacks});
+    }
+
+    async _onNpcAttackAction(event) {
+      event.preventDefault();
+      if (this.actor.type !== "enemy") return;
+      const action = event.currentTarget.dataset.npcAttackAction;
+      const attacks = this._npcAttacks();
+      if (action === "add") {
+        this._preserveScrollForNextRender();
+        attacks.push({name:"New Attack", dice:1, contested:false});
+        await this.actor.update({"system.attacks": attacks});
+        return this.render(false);
+      }
+      const row = event.currentTarget.closest("[data-npc-attack-index]");
+      const index = Number(row?.dataset.npcAttackIndex ?? -1);
+      if (!attacks[index]) return;
+      if (action === "remove") {
+        this._preserveScrollForNextRender();
+        attacks.splice(index, 1);
+        await this.actor.update({"system.attacks": attacks});
+        return this.render(false);
+      }
+      if (action !== "roll") return;
+
+      const attack = attacks[index];
+      const dice = Math.max(1, Math.min(20, Number(attack.dice ?? 1)));
+      const formula = dice > 1 ? `${dice}d6kh1` : "1d6";
+      const roll = await (new Roll(formula)).evaluate();
+      const results = roll.dice[0]?.results?.map(r => Number(r.result)) ?? [Number(roll.total ?? 0)];
+      const kept = Math.max(...results);
+      const attackName = String(attack.name || "Attack");
+      const poolText = results.length > 1 ? `${results.join(", ")} → kept <strong>${kept}</strong>` : `<strong>${kept}</strong>`;
+
+      let body = `<p>${dice}d6 keep highest: ${poolText}</p>`;
+      if (attack.contested) {
+        const contestButton = `<button type="button" class="moss-npc-contest-button" data-npc-name="${foundry.utils.escapeHTML(this.actor.name)}" data-attack-name="${foundry.utils.escapeHTML(attackName)}" data-npc-result="${kept}">Contest Roll</button>`;
+        body += `<p><strong>Contested:</strong> a player may respond below.</p>${contestButton}`;
+      } else {
+        const targets = Array.from(game.user?.targets ?? []).filter(t => t.actor?.type === "adventurer");
+        if (targets.length !== 1) return ui.notifications.warn("Target exactly one Adventurer before rolling an NPC attack.");
+        const target = targets[0];
+        const targetTokenUuid = target.document?.uuid ?? "";
+        const attackerToken = this.actor.token?.document ?? Array.from(canvas?.tokens?.placeables ?? []).find(t => t.actor?.id === this.actor.id)?.document ?? null;
+        const attackerTokenUuid = attackerToken?.uuid ?? "";
+        const escapedNpc = foundry.utils.escapeHTML(this.actor.name);
+        const escapedAttack = foundry.utils.escapeHTML(attackName);
+        const escapedTarget = foundry.utils.escapeHTML(target.name ?? target.actor?.name ?? "Adventurer");
+        const targetToHit = this._targetToHit(target.actor);
+        const hitsToHit = kept !== 1 && kept >= targetToHit;
+        let defenseControl = `<p class="moss-contest-result"><strong>MISS</strong> — ${escapedTarget} does not need to roll Armor.</p>`;
+        if (hitsToHit) {
+          defenseControl = kept === 6
+            ? `<p><strong>To Hit ${targetToHit}+:</strong> HIT.</p><p><strong>Critical!</strong> The GM may explode the attack before the Armor Roll.</p><button type="button" class="moss-npc-explode-button" data-npc-name="${escapedNpc}" data-attack-name="${escapedAttack}" data-npc-result="${kept}" data-damage="1" data-history="" data-target-token-uuid="${targetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">Explode Dice</button>`
+            : `<p><strong>To Hit ${targetToHit}+:</strong> HIT.</p><button type="button" class="moss-npc-armor-button" data-npc-name="${escapedNpc}" data-attack-name="${escapedAttack}" data-npc-result="${kept}" data-damage="1" data-target-token-uuid="${targetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">${escapedTarget}: Roll Armor</button>`;
+        }
+        body += `<p><strong>Target:</strong> ${escapedTarget} — To Hit <strong>${targetToHit}+</strong></p><div class="moss-npc-defense">${defenseControl}</div>`;
+      }
+      await roll.toMessage({
+        speaker: ChatMessage.getSpeaker({actor:this.actor}),
+        flavor: mossCard(`${this.actor.name} — ${attackName}`, body)
+      });
+    }
+
     async _onFieldChange(event) {
       const field = event.currentTarget;
       const path = field?.name;
@@ -1618,6 +2979,72 @@ Hooks.once("init", () => {
       else if (field.type === "number") value = field.value === "" ? null : Number(field.value);
       else value = field.value;
       await this.actor.update({[path]: value});
+    }
+
+    async _rollNpcAttackArmorResponse({message, npcName, attackName, npcResult, damage, targetTokenUuid, attackerTokenUuid}) {
+      if (this.actor.type !== "adventurer") return;
+      const s = this.actor.system;
+      let boons = 0;
+      const notes = [];
+      if (s.predatorAbility === "defiant" && s.predatorAbilityActive && Number(s.strikes?.value ?? 0) === 1) { boons += 1; notes.push("Defiant: +1 Boon"); }
+      if (s.whisperEffects?.lucky) { boons += 1; notes.push("Whisper Stone of the Lucky: +1 Boon"); }
+      if (s.path === "frogTosser" && s.frogWayChoice === "boon" && s.frogWayBoon === "armor") { boons += 1; notes.push("The Way of the Frog: chosen Armor Save Boon"); }
+      if (s.path === "shieldBearer" && s.shieldIntact !== false) { boons += 1; notes.push("Extra Defense: shield grants +1 Boon"); }
+      if (s.path === "hollowTongueHunter" && this._activeHollowThreats().hollowTongue) { boons += 1; notes.push("Legendary: +1 Boon against Hollow Tongues"); }
+      const scarredArmorBoon = this._scarredBoonCount("armor");
+      if (scarredArmorBoon) { boons += scarredArmorBoon; notes.push(`Scarred: +${scarredArmorBoon} Armor Save Boon${scarredArmorBoon===1?"":"s"}`); }
+
+      const diceCount = 1 + boons;
+      const formula = diceCount > 1 ? `${diceCount}d6kh1` : "1d6";
+      let roll = await (new Roll(formula)).evaluate();
+      let results = roll.dice[0]?.results?.map(r=>Number(r.result)) ?? [Number(roll.total ?? 0)];
+      let kept = Math.max(...results);
+
+      // Reptile Rider's Evasive Maneuvers still gets its once-per-round free reroll of a 1.
+      if (s.path === "reptileRider" && s.reptileMounted && kept === 1 && game.combat?.started) {
+        const roundKey = `${game.combat.id}:${Number(game.combat.round ?? 0)}`;
+        if (s.reptileEvasiveRound !== roundKey) {
+          roll = await (new Roll("1d6")).evaluate();
+          results = [Number(roll.total ?? 0)];
+          kept = results[0];
+          notes.push("Evasive Maneuvers: free reroll of 1");
+          await this.actor.update({"system.reptileEvasiveRound":roundKey});
+        }
+      }
+
+      void showSupplemental3DRoll(roll);
+      const armorTarget = Number(s.armorSave ?? 6);
+      const meetsArmor = kept !== 1 && kept >= armorTarget;
+      let blocked = meetsArmor;
+      let protectionUsed = false;
+      if (!blocked && s.whisperEffects?.protection) {
+        blocked = true;
+        protectionUsed = true;
+        await this.actor.update({"system.whisperEffects.protection":false});
+        notes.push("Whisper Stone of Protection absorbed the hit");
+      }
+
+      // Shield Bearer retaliation on a natural kept 6. Use the exact attacking token when possible.
+      if (blocked && kept === 6 && s.path === "shieldBearer" && s.shieldIntact !== false && attackerTokenUuid) {
+        await mossRequestStrikeDamage(attackerTokenUuid, 1);
+        notes.push("Extra Defense: 1 Strike returned to attacker");
+      }
+
+      const poolText = results.length > 1 ? `${results.join(", ")} → kept ${kept}` : `${kept}`;
+      const noteText = notes.length ? `<p><small>${notes.join(" • ")}</small></p>` : "";
+      const protectionText = protectionUsed ? `<p><strong>Whisper Stone of Protection</strong> takes the hit instead.</p>` : "";
+      let resolved;
+      if (blocked) {
+        resolved = `<div class="moss-npc-defense resolved"><p><strong>${foundry.utils.escapeHTML(this.actor.name)} Armor:</strong> ${diceCount}d6 keep highest — ${poolText}</p><p>Armor target <strong>${armorTarget}+</strong>. The NPC attack already cleared To Hit.</p><p class="moss-contest-result"><strong>BLOCKED</strong></p>${protectionText}${noteText}</div>`;
+      } else {
+        const hero = Number(this.actor.system?.heroDice ?? 0);
+        const canHero = hero > 0 && !mossHeroDiceBlocked(this.actor);
+        const naturalOneNote = kept === 1 ? `<p><small><strong>Natural 1:</strong> Karma cannot improve this die.</small></p>` : "";
+        const heroButton = canHero ? `<button type="button" class="moss-npc-armor-hero-button" data-actor-uuid="${this.actor.uuid}" data-npc-name="${foundry.utils.escapeHTML(npcName)}" data-npc-result="${Number(npcResult)}" data-damage="${damage}" data-armor-target="${armorTarget}" data-target-token-uuid="${targetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">Use Hero Die (${hero})</button>` : "";
+        resolved = `<div class="moss-npc-defense"><p><strong>${foundry.utils.escapeHTML(this.actor.name)} Armor:</strong> ${diceCount}d6 keep highest — ${poolText}</p><p>Armor target <strong>${armorTarget}+</strong>. The NPC attack already cleared To Hit.</p><p class="moss-contest-result"><strong>ARMOR FAILED</strong></p>${naturalOneNote}${noteText}<span class="moss-chat-actions"><button type="button" class="moss-npc-armor-accept-button" data-actor-uuid="${this.actor.uuid}" data-damage="${damage}" data-target-token-uuid="${targetTokenUuid}">Take Hit (${damage})</button>${heroButton}</span></div>`;
+      }
+      await mossUpdateNpcDefenseCard(message, targetTokenUuid, resolved);
+      return {roll, result:kept, blocked, damage, pendingHero:!blocked};
     }
 
     async _onRoll(event) {
@@ -1635,6 +3062,7 @@ Hooks.once("init", () => {
         if (frogCheckBoon) notes.push("The Way of the Frog: chosen general-check Boon");
         if (scarredCheckBoon) notes.push(`Scarred: +${scarredCheckBoon} Boon${scarredCheckBoon===1?"":"s"} to general checks`);
         const label = kind === "d6" ? "Check" : kind === "boon" ? "Check with Boon" : "Check with Bane";
+        if (kind === "d6") notes.push("General 1d6 checks never explode");
         return this._rollUntargetedPool(label, boons, banes, notes);
       }
       if (kind === "armor") {
@@ -1650,7 +3078,7 @@ Hooks.once("init", () => {
         if (this.actor.type === "adventurer" && s.path === "hollowTongueHunter" && this._activeHollowThreats().hollowTongue) { boons += 1; notes.push("Legendary: +1 Boon against Hollow Tongues"); }
         const scarredArmorBoon = this.actor.type === "adventurer" ? this._scarredBoonCount("armor") : 0;
         if (scarredArmorBoon) { boons += scarredArmorBoon; notes.push(`Scarred: +${scarredArmorBoon} Armor Save Boon${scarredArmorBoon===1?"":"s"}`); }
-        let outcome = await this._rollTargetPool("Armor Save", Number(s.armorSave ?? 6), boons, 0, notes);
+        let outcome = await this._rollTargetPool("Armor Save", Number(s.armorSave ?? 6), boons, 0, notes, false);
         if (outcome?.success && Number(outcome.result) === 6 && this.actor.type === "adventurer" && s.path === "shieldBearer" && s.shieldIntact !== false) {
           const enemyTargets = Array.from(game.user?.targets ?? []).filter(t => t.actor?.type === "enemy");
           if (enemyTargets.length === 1) {
@@ -1704,7 +3132,10 @@ Hooks.once("init", () => {
       event.preventDefault();
       const s = this.actor.system;
       const mode = event.currentTarget.dataset.attack || "normal";
-      let target = Math.min(6, Math.max(2, Number(s.attackTarget ?? 3)));
+      const damageTargetToken = mossSingleAttackTarget(this.actor);
+      if (!damageTargetToken) return ui.notifications.warn(`Target exactly one ${this.actor.type === "enemy" ? "Adventurer" : "NPC"} before attacking.`);
+      const damageTargetTokenUuid = mossTokenUuidFromTarget(damageTargetToken);
+      let target = this._targetToHit(damageTargetToken.actor);
       const style = s.attackStyle || "melee";
       const meleeStyles = ["melee", "largeMelee", "natural", "polearm"];
       const rangedStyles = ["ranged", "mountedRanged", "swarmStrike"];
@@ -1723,18 +3154,57 @@ Hooks.once("init", () => {
       let boons = 0;
       let banes = 0;
       const notes = [];
-      if (this.actor.type === "enemy") {
-        const targetedAdventurers = Array.from(game.user?.targets ?? []).map(t=>t.actor).filter(a=>a?.type==="adventurer");
-        if (targetedAdventurers.some(a=>this._activeInclinations(a).includes("combatTested"))) {
-          target = Math.max(target,4);
-          notes.push("Combat Tested: target requires 4+ to hit");
-        }
-      }
+      if (damageTargetToken.actor?.type === "adventurer" && this._activeInclinations(damageTargetToken.actor).includes("combatTested") && Number(damageTargetToken.actor.system?.toHit ?? 3) < 4) notes.push("Combat Tested: effective To Hit 4+");
       if (isSwarmStrike) notes.push("Swarm Strike: ranged attack using the swarm; ignores No Ammo and cannot crit");
       if (this.actor.type === "enemy" && s.harvesterPoisonBane) { banes += 1; notes.push("Harvester Poison: +1 Bane to all actions"); }
-      if (this.actor.type === "enemy" && s.frogPesterOwnerUuid) {
-        const targetActors = Array.from(game.user?.targets ?? []).map(t => t.actor).filter(Boolean);
-        if (targetActors.some(a => a.uuid === s.frogPesterOwnerUuid)) { banes += 1; notes.push(`Pester: +1 Bane attacking ${s.frogPesterOwnerName || "the Frog Tosser"}`); }
+      if (this.actor.type === "enemy") {
+        // Resolve Pester from the Frog Tosser's own state instead of trusting a flag on the
+        // enemy Actor. This is important for unlinked/synthetic tokens: Pester may have been
+        // applied to a scene Token Actor while the attack is rolled from the base Enemy Actor
+        // (or vice versa). Matching both sides by UUID and underlying actorId keeps them in sync.
+        const identityKeys = (actor, tokenDoc = null) => {
+          const keys = new Set();
+          const add = v => { if (v) keys.add(String(v)); };
+          add(actor?.uuid);
+          add(actor?.id);
+          add(actor?._source?._id);
+          add(actor?.token?.id);
+          add(actor?.token?.actorId);
+          add(actor?.token?.document?.id);
+          add(actor?.token?.document?.actorId);
+          add(tokenDoc?.id);
+          add(tokenDoc?.actorId);
+          return keys;
+        };
+        const overlaps = (a, b) => Array.from(a).some(k => b.has(k));
+        const attackingEnemyKeys = identityKeys(this.actor, this.actor?.token?.document ?? this.actor?.token ?? null);
+        const targetedTokens = Array.from(game.user?.targets ?? []);
+
+        const frogTossers = [];
+        const addFrogTosser = actor => {
+          if (!actor || actor.type !== "adventurer" || actor.system?.path !== "frogTosser") return;
+          if (actor.system?.frogMode !== "pester" || actor.system?.frogStatus === "knockedOut" || !actor.system?.frogTargetUuid) return;
+          if (!frogTossers.some(a => a.uuid === actor.uuid)) frogTossers.push(actor);
+        };
+        for (const actor of game.actors ?? []) addFrogTosser(actor);
+        for (const tokenDoc of canvas?.scene?.tokens ?? []) addFrogTosser(tokenDoc.actor);
+        for (const combatant of game.combat?.combatants ?? []) addFrogTosser(combatant.actor);
+
+        for (const frogTosser of frogTossers) {
+          let pesterTarget = null;
+          try { pesterTarget = await fromUuid(frogTosser.system.frogTargetUuid); }
+          catch (err) { console.warn("Moss & Stone | Could not resolve Pester enemy target", err); }
+          const pesterTargetKeys = identityKeys(pesterTarget, pesterTarget?.token?.document ?? pesterTarget?.token ?? null);
+          if (!overlaps(attackingEnemyKeys, pesterTargetKeys)) continue;
+
+          const ownerKeys = identityKeys(frogTosser, frogTosser?.token?.document ?? frogTosser?.token ?? null);
+          const attackingOwner = targetedTokens.some(t => overlaps(ownerKeys, identityKeys(t.actor, t.document)));
+          if (!attackingOwner) continue;
+
+          banes += 1;
+          notes.push(`Pester: +1 Bane attacking ${frogTosser.name || "the Frog Tosser"}`);
+          break;
+        }
       }
       const sammiches = this._activeSammichPresets();
       if (this.actor.type === "adventurer" && s.whisperEffects?.lucky) { boons += 1; notes.push("Whisper Stone of the Lucky: +1 Boon"); }
@@ -1819,18 +3289,6 @@ Hooks.once("init", () => {
       }
 
       const confirms = [];
-      if (isCrit) {
-        let confirming = true;
-        while (confirming) {
-          const confirmDice = crouchingPrimed ? 2 : 1;
-          const confirmRoll = await (new Roll(`${confirmDice}d6`)).evaluate();
-          const confirmResults = confirmRoll.dice[0]?.results?.map(r => r.result) ?? [confirmRoll.total];
-          const value = Math.max(...confirmResults);
-          confirms.push(confirmDice > 1 ? `${confirmResults.join("/")}→${value}` : String(value));
-          if (value >= confirmThreshold) strikes += 1;
-          else confirming = false;
-        }
-      }
 
       let harvesterPoisonText = "";
       if (this.actor.type === "adventurer" && s.path === "harvester" && s.harvesterCoating) {
@@ -1881,6 +3339,7 @@ Hooks.once("init", () => {
       // parent Attack message is posted, so they animate alongside the main attack
       // instead of delaying it.
       const supplemental3DRolls = [];
+      let supplementalImmediateStrikes = 0;
       let bugFuText = "";
       if (this.actor.type === "adventurer" && s.path === "swarmMaster" && style === "natural") {
         const bugRoll = await (new Roll("1d6")).evaluate();
@@ -1900,6 +3359,7 @@ Hooks.once("init", () => {
             else confirming = false;
           }
         }
+        supplementalImmediateStrikes += bugStrikes;
         bugFuText = `<hr><strong>Bug-Fu</strong>: rolled <strong>${bugDie}</strong> — <strong>${bugHit ? "HIT" : "MISS"}</strong>${bugHit ? `<br>Bug-Fu Damage: <strong>${bugStrikes} Strike${bugStrikes === 1 ? "" : "s"}</strong>` : ""}${bugConfirms.length ? `<br>Crit confirmations: ${bugConfirms.join(", ")}` : ""}<br><small>Bug-Fu automatically accompanies Natural / Bare Paws attacks and only hits on a natural 6.</small>`;
       }
 
@@ -1924,6 +3384,7 @@ Hooks.once("init", () => {
             else confirming = false;
           }
         }
+        supplementalImmediateStrikes += feistyStrikes;
         const feistyNotes = [
           feistyHTK ? "Hollow Tongue Killer makes the natural 6 deal 2 base Strikes" : "",
           !feistyCritAllowed ? "Unmovable prevents this Shield Bearer melee attack from critting" : ""
@@ -1931,14 +3392,41 @@ Hooks.once("init", () => {
         feistyText = `<hr><strong>Feisty</strong>: rolled <strong>${feistyDie}</strong> — <strong>${feistyHit ? "HIT" : "MISS"}</strong>${feistyHit ? `<br>Feisty Damage: <strong>${feistyStrikes} Strike${feistyStrikes===1?"":"s"}</strong>` : ""}${feistyConfirms.length ? `<br>Crit confirmations: ${feistyConfirms.join(", ")}` : ""}${feistyNotes ? `<br><small>${feistyNotes}</small>` : ""}<br><small>Feisty automatically adds a second melee attack. It only hits on a natural 6 and can crit/confirm normally unless another rule prevents crits.</small>`;
       }
 
+
       const poolText = net === 0 ? "1d6" : net > 0 ? `${diceCount}d6 keep highest (${net} net Boon${net === 1 ? "" : "s"})` : `${diceCount}d6 keep lowest (${Math.abs(net)} net Bane${Math.abs(net) === 1 ? "" : "s"})`;
-      const critText = isCrit ? `<br><strong>CRIT!</strong>${crouchingPrimed ? " Guaranteed by Crouching Critter." : ""}${bloodlustPrimed ? " Guaranteed by Bloodlust." : ""}${confirms.length ? ` Confirmation rolls: ${confirms.join(", ")}.` : ""}` : "";
-      const damageText = success ? `<br>Damage: <strong>${strikes} Strike${strikes === 1 ? "" : "s"}</strong>` : "";
+      const critText = isCrit ? `<br><strong>CRIT!</strong>${crouchingPrimed ? " Guaranteed by Crouching Critter." : ""}${bloodlustPrimed ? " Guaranteed by Bloodlust." : ""}` : "";
       const noteText = notes.length ? `<br><small>${notes.join(" • ")}</small>` : "";
+
+      // NPC basic attacks use the same To Hit -> Armor sequence as named NPC attacks.
+      // Clearing To Hit does not deal damage by itself; it only gives the defender an Armor Save.
+      if (this.actor.type === "enemy") {
+        const targetName = foundry.utils.escapeHTML(damageTargetToken.name ?? damageTargetToken.actor?.name ?? "Adventurer");
+        const attackerToken = this.actor.token?.document ?? Array.from(canvas?.tokens?.placeables ?? []).find(t => t.actor?.id === this.actor.id)?.document ?? null;
+        const attackerTokenUuid = attackerToken?.uuid ?? "";
+        let defenseText = `<p><strong>${targetName}</strong> does not need to roll Armor.</p>`;
+        if (success) {
+          defenseText = kept === 6
+            ? `<p><strong>Critical!</strong> The GM may explode the attack before the Armor Roll.</p><button type="button" class="moss-npc-explode-button" data-npc-name="${foundry.utils.escapeHTML(this.actor.name)}" data-attack-name="Basic Attack" data-npc-result="${kept}" data-damage="${Math.max(1,strikes)}" data-history="" data-target-token-uuid="${damageTargetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">Explode Dice</button>`
+            : `<button type="button" class="moss-npc-armor-button" data-npc-name="${foundry.utils.escapeHTML(this.actor.name)}" data-attack-name="Basic Attack" data-npc-result="${kept}" data-damage="${Math.max(1,strikes)}" data-target-token-uuid="${damageTargetTokenUuid}" data-attacker-token-uuid="${attackerTokenUuid}">${targetName}: Roll Armor</button>`;
+        }
+        await roll.toMessage({
+          speaker: ChatMessage.getSpeaker({actor: this.actor}),
+          flavor: `<div class="moss-chat moss-roll-card${success ? " moss-chat-success" : " moss-chat-danger"}"><h3>${this.actor.name} — Attack</h3><p>Target: <strong>${targetName}</strong> — To Hit <strong>${target}+</strong></p><p>${poolText}; kept <strong><span class="moss-kept-value">${kept}</span></strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "HIT" : "MISS"}</p>${noteText}<div class="moss-npc-defense">${defenseText}</div></div>`,
+          flags: {[SYSTEM_ID]: {attackTargetTokenUuid: damageTargetTokenUuid}}
+        });
+        if (supplemental3DRolls.length) void Promise.allSettled(supplemental3DRolls.map((r) => showSupplemental3DRoll(r)));
+        return this.render(false);
+      }
+
+      const damageText = success ? (isCrit ? `<br>${mossExplodeHtml(this.actor, strikes, confirmThreshold)}` : `<br>Damage: <strong>${strikes} Strike${strikes === 1 ? "" : "s"}</strong>`) : "";
+      const decisions = !success ? mossDecisionHtml(this.actor, "Attack", kept, target) : "";
       await roll.toMessage({
         speaker: ChatMessage.getSpeaker({actor: this.actor}),
-        flavor: `<strong>${this.actor.name} — Attack</strong> (target ${target}+)<br>${poolText}; kept <strong>${kept}</strong><br><strong>${success ? "HIT" : "MISS"}</strong>${critText}${damageText}${noteText}${bugFuText}${feistyText}`
+        flavor: `<div class="moss-chat moss-roll-card${success ? " moss-chat-success" : " moss-chat-danger"}"><h3>${this.actor.name} — Attack</h3><p>Target: <strong>${foundry.utils.escapeHTML(damageTargetToken.name ?? damageTargetToken.actor?.name ?? "NPC")}</strong> — To Hit <strong>${target}+</strong></p><p>${poolText}; kept <strong><span class="moss-kept-value">${kept}</span></strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "HIT" : "MISS"}</p>${critText}${damageText}${noteText}${bugFuText}${feistyText}${decisions}</div>`,
+        flags: {[SYSTEM_ID]: {attackTargetTokenUuid: damageTargetTokenUuid}}
       });
+      const immediateDamage = (success ? strikes : 0) + supplementalImmediateStrikes;
+      if (immediateDamage > 0) await mossRequestStrikeDamage(damageTargetTokenUuid, immediateDamage);
       if (supplemental3DRolls.length) {
         void Promise.allSettled(supplemental3DRolls.map((r) => showSupplemental3DRoll(r)));
       }
@@ -1993,6 +3481,7 @@ Hooks.once("init", () => {
         const marks = Math.min(3, Number(s.poisonMarks ?? 0) + 1);
         const terminal = marks >= 3;
         await this.actor.update({"system.poisonMarks": marks, "system.poisonActive": !terminal, "system.poisonTerminal": terminal});
+        await this._awardFailureKarma(this.actor, "Poison Save");
         flavor = `<strong>Poison Save</strong> — target ${target}+<br><strong>FAILURE</strong><br>Poison Marks: <strong>${marks}/3</strong><br>${terminal ? "<strong>TERMINAL POISON:</strong> the Bane ends, but the critter can no longer be cured and will die when they next go to sleep." : "The critter suffers 1 Bane on all actions except Armor Saves and Miraculous Saves."}<br><small>${poisonResistance ? `Poison Resistance allows Karma${karmaSpent ? `; ${karmaSpent} spent on this save` : ""}. ` : ""}Hero Dice cannot be used on Poison Saves.</small>`;
       }
       await roll.toMessage({speaker: ChatMessage.getSpeaker({actor: this.actor}), flavor});
@@ -2079,7 +3568,7 @@ Hooks.once("init", () => {
       for (const a of adventurers) {
         const stones = a.items.filter(i => i.type === "whisperStone" && !i.system.identified);
         for (const stone of stones) {
-          await stone.update({"system.identified":true});
+          await mossRevealWhisperStone(stone);
           identified += 1;
         }
       }
@@ -2225,9 +3714,11 @@ Hooks.once("init", () => {
       const fearNoEvilNote = fearNoEvil ? `<p><strong>Fear No Evil:</strong> ${bestPC.name} is the Predator roller against a Hollow Tongue and gains +2 Boons.</p>` : "";
       const legendaryNote = legendaryHunters ? `<p><strong>Legendary:</strong> ${legendaryHunters} Hollow Tongue Hunter${legendaryHunters===1?" adds":"s add"} <strong>${legendaryHunters*2} Boon${legendaryHunters*2===1?"":"s"}</strong> to the party Predator roll against Hollow Tongues.</p>` : "";
       const scarredPredatorNote = scarredPredatorBoon ? `<p><strong>Scarred:</strong> ${bestPC.name} adds ${scarredPredatorBoon} chosen Predator Boon${scarredPredatorBoon===1?"":"s"}.</p>` : "";
-      const content = `<div class="moss-chat"><h3>Predator Round</h3><p><strong>${bestPC.name}</strong>: ${pcDice}d6 keep highest = <strong>${pcResult}</strong></p><p><strong>${bestEnemy.name}</strong>: ${enemyDice}d6 keep highest = <strong>${enemyResult}</strong></p>${tacticianNote}${scaryScalesNote}${fearNoEvilNote}${legendaryNote}${scarredPredatorNote}<p>${summary}</p>${hollowNote}<p><small>Turn order is unchanged: Adventurers still act before enemies unless surprised.</small></p></div>`;
+      const content = `<div class="moss-chat"><h3>Predator Round</h3><p><strong>${bestPC.name}</strong>: ${pcDice}d6 keep highest = <strong>${pcResult}</strong></p><p><strong>${bestEnemy.name}</strong>: ${enemyDice}d6 keep highest = <strong>${enemyResult}</strong></p>${tacticianNote}${scaryScalesNote}${fearNoEvilNote}${legendaryNote}${scarredPredatorNote}<p>${summary}</p>${hollowNote}<p><small>Adventurers always act first. The Predator Roll determines Karma and Predator Ability access, not initiative order. Anyone on the active side may act in any order; mark each combatant Done in the Combat Tracker.</small></p></div>`;
       await ChatMessage.create({speaker: ChatMessage.getSpeaker({actor: this.actor}), content});
+      await mossApplyCombatSideOrder(combat, state, pcResult, enemyResult);
       this.render(false);
+      return {state, pcResult, enemyResult};
     }
 
     async _recoverCorrupted(actor) {
@@ -2428,6 +3919,10 @@ Hooks.once("init", () => {
       this.render(false);
     }
 
+    async _awardFailureKarma(actor = this.actor, label = "Failed action") {
+      return mossAwardFailureKarma(actor, label);
+    }
+
     async _rollCheck(label, dice, keep) {
       dice = Math.max(1, Number(dice) || 1);
       const formula = dice > 1 ? `${dice}d6${keep === "low" ? "kl1" : "kh1"}` : "1d6";
@@ -2439,6 +3934,16 @@ Hooks.once("init", () => {
     }
 
     async _rollUntargetedPool(label, boons = 0, banes = 0, notes = []) {
+      let target = 4;
+      if (this.actor.type === "adventurer") {
+        const chosen = await foundry.applications.api.DialogV2.prompt({
+          window:{title:`${label} — Target Number`},
+          content:`<p>Choose the target number for this check. Leave it blank or enter <strong>0</strong> for an open roll with no success/failure result.</p><input type="number" name="target" value="4" min="0" max="6" placeholder="Open">`,
+          ok:{label:"Roll",callback:(event,button,dialog)=>{ const raw=dialog.element.querySelector('[name="target"]').value.trim(); return raw === "" ? 0 : Number(raw); }}
+        });
+        if (chosen == null) return null;
+        target = Number(chosen) <= 0 ? 0 : Math.min(6, Math.max(2, Number(chosen) || 4));
+      }
       const net = Number(boons) - Number(banes);
       const diceCount = 1 + Math.abs(net);
       const keep = net < 0 ? "low" : "high";
@@ -2446,13 +3951,19 @@ Hooks.once("init", () => {
       const roll = await (new Roll(formula)).evaluate();
       const results = roll.dice[0]?.results?.map(r => r.result) ?? [roll.total];
       const result = keep === "low" ? Math.min(...results) : Math.max(...results);
+      const isOpen = target <= 0;
+      const success = isOpen ? null : (result !== 1 && result >= target);
       const poolText = net === 0 ? "1d6" : net > 0 ? `${diceCount}d6 keep highest (${net} Boon${net === 1 ? "" : "s"})` : `${diceCount}d6 keep lowest (${Math.abs(net)} Bane${Math.abs(net) === 1 ? "" : "s"})`;
       const noteText = notes?.length ? `<br><small>${notes.join(" • ")}</small>` : "";
-      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:mossCard(label, `<p>${poolText}; kept <strong>${result}</strong></p>${noteText}`)});
-      return {roll,result,net};
+      const decisions = !isOpen && !success ? mossDecisionHtml(this.actor, label, result, target) : "";
+      const resultHtml = isOpen
+        ? `<p><strong>Open Roll</strong> — no target number.</p><p>${poolText}; kept <strong><span class="moss-kept-value">${result}</span></strong></p>`
+        : `<p>Target <strong>${target}+</strong></p><p>${poolText}; kept <strong><span class="moss-kept-value">${result}</span></strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "SUCCESS" : "FAILURE"}</p>`;
+      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:mossCard(label, `${resultHtml}${noteText}${decisions}`, isOpen ? "quiet" : (success ? "success" : "danger"))});
+      return {roll,result,success,net,target,open:isOpen};
     }
 
-    async _rollTargetPool(label, target, boons = 0, banes = 0, notes = []) {
+    async _rollTargetPool(label, target, boons = 0, banes = 0, notes = [], awardFailureKarma = true) {
       const net = Number(boons) - Number(banes);
       const diceCount = 1 + Math.abs(net);
       const keep = net < 0 ? "low" : "high";
@@ -2460,20 +3971,51 @@ Hooks.once("init", () => {
       const roll = await (new Roll(formula)).evaluate();
       const results = roll.dice[0]?.results?.map(r => r.result) ?? [roll.total];
       const result = keep === "low" ? Math.min(...results) : Math.max(...results);
-      const success = result === 1 ? false : (result === 6 ? true : result >= target);
+      const success = result !== 1 && result >= target;
       const poolText = net === 0 ? "1d6" : net > 0 ? `${diceCount}d6 keep highest (${net} Boon${net === 1 ? "" : "s"})` : `${diceCount}d6 keep lowest (${Math.abs(net)} Bane${Math.abs(net) === 1 ? "" : "s"})`;
       const noteText = notes?.length ? `<br><small>${notes.join(" • ")}</small>` : "";
-      await roll.toMessage({speaker: ChatMessage.getSpeaker({actor: this.actor}), flavor: mossCard(label, `<p>Target <strong>${target}+</strong></p><p>${poolText}; kept <strong>${result}</strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "SUCCESS" : "FAILURE"}</p>${noteText}`, success ? "success" : "danger")});
-      return {roll,result,success,net};
+      const decisions = !success && awardFailureKarma ? mossDecisionHtml(this.actor, label, result, target) : "";
+      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}), flavor:mossCard(label, `<p>Target <strong>${target}+</strong></p><p>${poolText}; kept <strong><span class="moss-kept-value">${result}</span></strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "SUCCESS" : "FAILURE"}</p>${noteText}${decisions}`, success ? "success" : "danger")});
+      return {roll,result,success,net,target};
     }
 
     async _rollTarget(label, target, note = "") {
       const roll = await (new Roll("1d6")).evaluate();
-      const result = roll.total;
-      const success = result === 1 ? false : (result === 6 ? true : result >= target);
-      await roll.toMessage({speaker: ChatMessage.getSpeaker({actor: this.actor}), flavor: mossCard(label, `<p>Target <strong>${target}+</strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "SUCCESS" : "FAILURE"}</p>${note ? `<small>${note}</small>` : ""}`, success ? "success" : "danger")});
+      const result = Number(roll.total);
+      const success = result !== 1 && result >= target;
+      const decisions = !success ? mossDecisionHtml(this.actor, label, result, target) : "";
+      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}), flavor:mossCard(label, `<p>Target <strong>${target}+</strong></p><p>Result: <strong><span class="moss-kept-value">${result}</span></strong></p><p class="moss-result ${success ? "success" : "failure"}">${success ? "SUCCESS" : "FAILURE"}</p>${note ? `<small>${note}</small>` : ""}${decisions}`, success ? "success" : "danger")});
+      return {roll,result,success,target};
     }
 
+
+
+    _whisperStoneRecipient(preset) {
+      if (!TARGETABLE_BENEFICIAL_WHISPER_STONES.has(preset)) {
+        return {actor:this.actor, actorRef:this.actor.uuid, name:this.actor.name, isSelf:true, targeted:false};
+      }
+      const targets = Array.from(game.user?.targets ?? []);
+      if (!targets.length) {
+        return {actor:this.actor, actorRef:this.actor.uuid, name:this.actor.name, isSelf:true, targeted:false};
+      }
+      if (targets.length !== 1) {
+        ui.notifications.warn("Target exactly one allied Adventurer, or clear your targets to use this Whisper Stone on yourself.");
+        return null;
+      }
+      const token = targets[0];
+      const actor = token?.actor;
+      if (!actor || actor.type !== "adventurer") {
+        ui.notifications.warn("Beneficial Whisper Stones can target an allied Adventurer. Clear the target to use the stone on yourself.");
+        return null;
+      }
+      return {
+        actor,
+        actorRef: token?.document?.uuid ?? actor.uuid,
+        name: token?.name ?? actor.name,
+        isSelf: actor.uuid === this.actor.uuid,
+        targeted:true
+      };
+    }
 
     async _onItemUse(event) {
       event.preventDefault(); event.stopPropagation();
@@ -2489,17 +4031,26 @@ Hooks.once("init", () => {
             await item.update({"system.preset":chosen,"system.description":data.description ?? "","system.table":Number(data.table ?? 0),"system.row":Number(data.row ?? 0),"name":data.label});
           }
         }
-        let preserved=false;
-        let scholarText="";
-        if (this.actor.system.path === "scholar") {
-          const roll=await (new Roll("1d6")).evaluate();
-          preserved=Number(roll.total)===6;
-          scholarText=`<br><strong>I Read the Manual:</strong> rolled ${roll.total} — ${preserved ? "the Whisper Stone is not consumed." : "the Whisper Stone is drained."}`;
-        }
-        const automationText = await this._applyWhisperStoneEffect(item.system.preset);
-        await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<div class="moss-chat"><h3>${this.actor.name} uses ${item.name}</h3><p>${item.system.description || "The stone's power is revealed."}</p>${automationText ? `<p><strong>Automated:</strong> ${automationText}</p>` : ""}${scholarText}</div>`});
-        await item.update({"system.identified":true,"system.drained":preserved ? false : true});
+        const isScholar = this.actor.system.path === "scholar";
+        if (isScholar && item.system.manualPending) return ui.notifications.warn(`${item.name} is waiting for the I Read the Manual roll in chat.`);
+        const recipient = this._whisperStoneRecipient(item.system.preset);
+        if (!recipient) return;
+        const automationText = await this._applyWhisperStoneEffect(item.system.preset, recipient.actor, recipient.actorRef);
+        const manualHtml = isScholar
+          ? `<div class="moss-scholar-manual" data-actor-uuid="${this.actor.uuid}" data-item-id="${item.id}"><p><strong>I Read the Manual:</strong> roll 1d6. On a 6, the Whisper Stone is not consumed.</p><button type="button" class="moss-scholar-manual-button">Roll I Read the Manual</button></div>`
+          : "";
+        const recipientText = TARGETABLE_BENEFICIAL_WHISPER_STONES.has(item.system.preset)
+          ? `<p><strong>Recipient:</strong> ${foundry.utils.escapeHTML(recipient.name)}</p>`
+          : "";
+        await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<div class="moss-chat"><h3>${this.actor.name} uses ${item.name}</h3>${recipientText}<p>${item.system.description || "The stone's power is revealed."}</p>${automationText ? `<p><strong>Automated:</strong> ${automationText}</p>` : ""}${manualHtml}</div>`});
+        await item.update(isScholar ? {"system.manualPending":true} : {"system.drained":true});
+        await mossRevealWhisperStone(item);
         this.render(false);
+        return;
+      }
+      if (item.type === "corruptedWhisperStone") {
+        const data = CORRUPTED_WHISPER_STONES[item.system.preset] ?? null;
+        await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:mossCard(item.name || data?.label || "Corrupted Whisper Stone", `<p>${item.system.description || data?.description || "A dark and dangerous Corrupted Whisper Stone."}</p><p><small>Corrupted Whisper Stones are not depleted by use. The RR determines the casting dice based on the intended effect.</small></p>`, "danger")});
         return;
       }
       if (item.type === "sammich") {
@@ -2545,7 +4096,7 @@ Hooks.once("init", () => {
       return [actor.system.activeSammichPreset, actor.system.activeSammichSecondaryPreset].includes("ghostPepper");
     }
 
-    async _applyWhisperStoneEffect(preset) {
+    async _applyWhisperStoneEffect(preset, recipientActor=this.actor, recipientRef=this.actor.uuid) {
       if (!preset) return "";
       if (preset === "healing") {
         const adventurers=this._playerAdventurers();
@@ -2564,8 +4115,11 @@ Hooks.once("init", () => {
         return `Party healing applied: ${healed} Adventurer${healed===1?"":"s"} restored 1 Strike; Poison cleared from ${poisonCleared}. ${blocked ? `${blocked} healing effect${blocked===1?" was":"s were"} blocked by Ghost Pepper Stack.` : ""}`;
       }
       if (preset === "lucky") {
-        await this.actor.update({"system.whisperEffects.lucky":true});
-        return "+1 Boon on this Adventurer's checks for the scene. Use Clear Item Scene Effects when the scene ends.";
+        const applied = await mossRequestWhisperActorEffect(recipientRef ?? recipientActor?.uuid, "lucky", true);
+        return applied ? `Whisper Stone of the Lucky applied to ${recipientActor?.name ?? "the recipient"}: +1 Boon on their checks for the scene.` : "Lucky effect could not be applied automatically.";
+      }
+      if (TARGETABLE_BENEFICIAL_WHISPER_STONES.has(preset) && recipientActor && recipientActor.uuid !== this.actor.uuid) {
+        return `Effect directed at ${recipientActor.name}. Resolve the stone's described effect for that Adventurer.`;
       }
       if (preset === "protection") {
         const adventurers=this._playerAdventurers();
@@ -2675,8 +4229,8 @@ Hooks.once("init", () => {
     }
   }
 
-  Items.unregisterSheet("core", ItemSheet, {types:["whisperStone","sammich","tinkerTool"]});
-  Items.registerSheet(SYSTEM_ID, MossAndStoneItemSheet, {types:["whisperStone","sammich","tinkerTool"], makeDefault:true, label:"Moss and Stone Item Sheet"});
+  Items.unregisterSheet("core", ItemSheet, {types:["whisperStone","corruptedWhisperStone","sammich","tinkerTool"]});
+  Items.registerSheet(SYSTEM_ID, MossAndStoneItemSheet, {types:["whisperStone","corruptedWhisperStone","sammich","tinkerTool"], makeDefault:true, label:"Moss and Stone Item Sheet"});
 
   Actors.unregisterSheet("core", ActorSheet, {types: ["adventurer", "enemy", "party"]});
   Actors.registerSheet(SYSTEM_ID, MossAndStoneActorSheet, {types: ["adventurer", "enemy", "party"], makeDefault: true, label: "Moss and Stone Sheet"});
@@ -2686,8 +4240,8 @@ Hooks.once("init", () => {
 // opens/edits the same world Actor sheet. Enemies remain unlinked so multiple
 // copies can track their own Strikes and conditions independently.
 Hooks.on("preCreateActor", (actor) => {
-  if (actor.type === "adventurer") actor.updateSource({prototypeToken: {actorLink: true}});
-  if (actor.type === "enemy") actor.updateSource({prototypeToken: {actorLink: false}});
+  if (actor.type === "adventurer") actor.updateSource({prototypeToken: {actorLink: true}, system: {toHit: 3}});
+  if (actor.type === "enemy") actor.updateSource({prototypeToken: {actorLink: false}, system: {toHit: 3}});
 });
 
 async function ensurePrototypeTokenDefaults() {
@@ -2702,6 +4256,26 @@ async function ensurePrototypeTokenDefaults() {
     }
   }
   if (updates.length) await Promise.all(updates);
+}
+
+async function ensureToHitDefaults() {
+  if (!game.user?.isGM) return;
+  const updates = [];
+  for (const actor of game.actors ?? []) {
+    if (!["adventurer", "enemy"].includes(actor.type)) continue;
+    const raw = actor.system?.toHit;
+    if (raw === undefined || raw === null || raw === "" || !Number.isFinite(Number(raw))) updates.push(actor.update({"system.toHit":3}));
+  }
+  // Unlinked NPC token actors may carry scene-specific system data. Seed those too.
+  for (const scene of game.scenes ?? []) {
+    for (const token of scene.tokens ?? []) {
+      const actor = token.actor;
+      if (!actor || !["adventurer", "enemy"].includes(actor.type)) continue;
+      const raw = actor.system?.toHit;
+      if (raw === undefined || raw === null || raw === "" || !Number.isFinite(Number(raw))) updates.push(actor.update({"system.toHit":3}));
+    }
+  }
+  if (updates.length) await Promise.allSettled(updates);
 }
 
 async function ensureStarterItemFolder(name) {
@@ -2722,12 +4296,14 @@ async function installStarterItems() {
 
   const folders = {
     whisperStone: await ensureStarterItemFolder("Moss & Stone — Whisper Stones"),
+    corruptedWhisperStone: await ensureStarterItemFolder("Moss & Stone — Corrupted Whisper Stones"),
     sammich: await ensureStarterItemFolder("Moss & Stone — Sammiches"),
     tinkerTool: await ensureStarterItemFolder("Moss & Stone — Tinker Tools")
   };
 
   const catalogs = [
     ["whisperStone", WHISPER_STONES],
+    ["corruptedWhisperStone", CORRUPTED_WHISPER_STONES],
     ["sammich", SAMMICHES],
     ["tinkerTool", TINKER_TOOLS]
   ];
@@ -2783,9 +4359,108 @@ async function installStarterItems() {
   }
 }
 
+
+
+// v1.2.0 — keep Foundry's native Combat Encounter, but drive it with Predator side phases.
+Hooks.on("renderCombatTracker", mossRenderSideCombatTracker);
+
+Hooks.on("combatStart", async combat => {
+  if (!game.user?.isGM) return;
+  await mossEnsurePredatorRound(combat);
+});
+
+Hooks.on("updateCombat", async (combat, changed) => {
+  if (!combat?.started) return;
+  const roundChanged = Object.prototype.hasOwnProperty.call(changed ?? {}, "round");
+  if (roundChanged) {
+    // New round: remove the previous actor's orange/native marker and custom ring immediately.
+    await combat.unsetFlag(SYSTEM_ID, "spotlightCombatantId");
+    mossClearAllTurnRings(combat);
+    if (game.user?.isGM) await mossEnsurePredatorRound(combat);
+  }
+  mossRefreshSpotlightTurnMarker(combat);
+});
+
+Hooks.on("createCombatant", async combatant => {
+  if (!game.user?.isGM) return;
+  const combat = combatant?.parent;
+  if (!combat?.started) return;
+  const firstSide = combat.getFlag(SYSTEM_ID, "firstSide") || "adventurer";
+  const side = mossCombatSide(combatant);
+  const initiative = side === firstSide ? 20 : side === "other" ? 0 : 10;
+  await combatant.update({initiative, [`flags.${SYSTEM_ID}.actedRound`]:0});
+});
+
+Hooks.on("deleteCombat", combat => {
+  mossClearAllTurnRings(combat, {restoreNative:true});
+});
+
+Hooks.on("combatEnd", combat => {
+  mossClearAllTurnRings(combat, {restoreNative:true});
+});
+
+Hooks.on("canvasReady", () => {
+  if (game.combat?.started) mossRefreshSpotlightTurnMarker(game.combat);
+});
+
 Hooks.once("ready", async () => {
+  game.socket?.on(`system.${SYSTEM_ID}`, async data => {
+    if (!data || typeof data !== "object") return;
+    if (data.type === "applyWhisperActorEffect") {
+      if (!game.user?.isGM || game.user.id !== data.gmId) return;
+      const requester = game.users?.get?.(data.requesterId);
+      if (!requester) return;
+      const allowedEffects = new Set(["lucky", "protection"]);
+      if (!allowedEffects.has(String(data.effectKey ?? ""))) return;
+      await mossApplyWhisperActorEffectAsGM(data.actorRef, String(data.effectKey), Boolean(data.value));
+      return;
+    }
+    if (data.type === "applyStrikeDamage") {
+      if (!game.user?.isGM || game.user.id !== data.gmId) return;
+      await mossApplyStrikeDamageAsGM(data.tokenUuid, data.amount);
+      return;
+    }
+    if (data.type === "combatTakeTurn") {
+      if (!game.user?.isGM || game.user.id !== data.gmId) return;
+      const combat = game.combats?.get?.(data.combatId) ?? (game.combat?.id === data.combatId ? game.combat : null);
+      const combatant = combat?.combatants?.get?.(data.combatantId);
+      if (!combat || !combatant) return;
+      const requester = game.users?.get?.(data.requesterId);
+      if (!requester || !combatant.actor?.testUserPermission?.(requester, "OWNER")) return;
+      await mossSpotlightCombatant(combat, data.combatantId);
+      return;
+    }
+    if (data.type === "combatDone") {
+      if (!game.user?.isGM || game.user.id !== data.gmId) return;
+      const combat = game.combats?.get?.(data.combatId) ?? (game.combat?.id === data.combatId ? game.combat : null);
+      const combatant = combat?.combatants?.get?.(data.combatantId);
+      if (!combat || !combatant) return;
+      const requester = game.users?.get?.(data.requesterId);
+      if (!requester || !combatant.actor?.testUserPermission?.(requester, "OWNER")) return;
+      await mossMarkCombatantActed(combat, data.combatantId);
+      return;
+    }
+    if (data.type === "updateNpcDefenseMessage") {
+      if (!game.user?.isGM || game.user.id !== data.gmId) return;
+      const requester = game.users?.get?.(data.requesterId);
+      const targetDoc = data.targetTokenUuid ? await fromUuid(data.targetTokenUuid) : null;
+      const targetActor = targetDoc?.actor ?? null;
+      if (!requester || !targetActor?.testUserPermission?.(requester, "OWNER")) return;
+      const message = game.messages?.get?.(data.messageId);
+      if (!message) return;
+      let flavor = String(message.flavor ?? "");
+      flavor = flavor.replace(/<div class="moss-npc-defense"[\s\S]*?<\/div>/, String(data.resolvedHtml ?? ""));
+      await message.update({flavor});
+      return;
+    }
+    if (data.type === "floatingStrikeDamage") {
+      if (data.sourceUserId === game.user?.id) return;
+      await mossShowFloatingDamage(data.tokenUuid, data.amount);
+    }
+  });
   try {
     await ensurePrototypeTokenDefaults();
+  await ensureToHitDefaults();
     await installStarterItems();
   } catch (error) {
     console.error("Moss and Stone | Failed to install starter items", error);

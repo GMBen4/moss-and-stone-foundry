@@ -1,12 +1,44 @@
 <form class="{{cssClass}} moss-sheet" autocomplete="off">
   <header class="sheet-header">
     <img class="profile-img" src="{{actor.img}}" data-edit="img" title="{{actor.name}}" />
-    <div class="header-fields"><input class="name" name="name" type="text" value="{{actor.name}}" placeholder="Enemy Name" /></div>
+    <div class="header-fields"><input class="name" name="name" type="text" value="{{actor.name}}" placeholder="NPC Name" /></div>
   </header>
-  <section class="stat-strip">
-    <div><b>Strikes</b><span class="counter"><button type="button" data-adjust="strikes.value" data-delta="-1">−</button><input type="number" name="system.strikes.value" value="{{system.strikes.value}}"/><span>/</span><input type="number" name="system.strikes.max" value="{{system.strikes.max}}"/><button type="button" data-adjust="strikes.value" data-delta="1">+</button></span></div>
-    <div><b>Attack TN</b><input type="number" name="system.attackTarget" value="{{system.attackTarget}}"/></div>
-    <div><b>Predator</b><input type="number" name="system.predatorDice" value="{{system.predatorDice}}"/><span>d6</span><button type="button" data-roll="predator">Roll</button></div>
+  <section class="stat-strip npc-stat-strip">
+    <div class="npc-stat-card npc-strikes-card">
+      <b>Strikes</b>
+      <span class="counter"><button type="button" data-adjust="strikes.value" data-delta="-1">−</button><input class="wide-number" type="number" name="system.strikes.value" value="{{system.strikes.value}}"/><span>/</span><input class="wide-number" type="number" name="system.strikes.max" value="{{system.strikes.max}}"/><button type="button" data-adjust="strikes.value" data-delta="1">+</button></span>
+    </div>
+    <div class="npc-stat-card">
+      <b>To Hit</b>
+      <div class="npc-stat-controls"><input type="number" name="system.toHit" value="{{system.toHit}}" min="2" max="6"/></div>
+    </div>
+    <div class="npc-stat-card">
+      <b>Predator</b>
+      <div class="npc-stat-controls"><input type="number" name="system.predatorDice" value="{{system.predatorDice}}"/><span>d6</span><button type="button" data-roll="predator">Roll</button></div>
+    </div>
+    <div class="npc-stat-card hollow-status-card">
+      <b>Hollow</b>
+      <label><input type="checkbox" name="system.isHollowEyes" {{checked system.isHollowEyes}}> Eyes</label>
+      <label><input type="checkbox" name="system.isHollowTongue" {{checked system.isHollowTongue}}> Tongue</label>
+    </div>
+  </section>
+
+  <section class="npc-attacks-block">
+    <div class="npc-attacks-heading">
+      <h3>Attacks</h3>
+      <button type="button" data-npc-attack-action="add">+ Attack</button>
+    </div>
+    {{#each system.attacks as |attack index|}}
+    <div class="npc-attack-row" data-npc-attack-index="{{index}}">
+      <input class="npc-attack-name" type="text" value="{{attack.name}}" placeholder="Attack name" data-npc-attack-field="name" />
+      <label class="npc-attack-dice"><span>Dice</span><input type="number" min="1" max="20" value="{{attack.dice}}" data-npc-attack-field="dice" /></label>
+      <label class="npc-attack-contested"><input type="checkbox" {{checked attack.contested}} data-npc-attack-field="contested" /> Contested</label>
+      <button type="button" data-npc-attack-action="roll" title="Roll this attack">Roll</button>
+      <button type="button" class="npc-attack-remove" data-npc-attack-action="remove" title="Remove attack">×</button>
+    </div>
+    {{else}}
+    <p class="empty-npc-attacks">No named attacks yet. Click <strong>+ Attack</strong> to add one.</p>
+    {{/each}}
   </section>
   <section class="combat-quickbar">
     <h3>Combat</h3>
@@ -27,10 +59,6 @@
   <div class="roll-bar"><button type="button" data-roll="d6">1d6</button><button type="button" data-roll="boon">Boon</button><button type="button" data-roll="bane">Bane</button></div>
   {{#if system.harvesterPoisonBane}}<div class="status-note"><strong>Harvester Poison:</strong> Bane to all actions is active. <label><input type="checkbox" name="system.harvesterPoisonBane" {{checked system.harvesterPoisonBane}}> Active</label></div>{{/if}}
   {{#if system.frogPesterOwnerUuid}}<div class="status-note"><strong>Pestered by Frog:</strong> attacks against {{system.frogPesterOwnerName}} suffer 1 Bane. Target that Frog Tosser before rolling the attack for automatic handling.</div>{{/if}}
-  <div class="two-col checks">
-    <label><input type="checkbox" name="system.isHollowEyes" {{checked system.isHollowEyes}}> Hollow Eyes</label>
-    <label><input type="checkbox" name="system.isHollowTongue" {{checked system.isHollowTongue}}> Hollow Tongue</label>
-  </div>
   <label>Description<textarea name="system.description">{{system.description}}</textarea></label>
   <label>Abilities<textarea name="system.abilities">{{system.abilities}}</textarea></label>
   <label>Notes<textarea class="big-notes" name="system.notes">{{system.notes}}</textarea></label>

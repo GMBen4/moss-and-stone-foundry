@@ -19,7 +19,7 @@
         "predatorDice": 1,
         "karma": 3,
         "heroDice": 1,
-        "attackTarget": 3,
+        "toHit": 3,
         "attackStyle": "melee"
       }
     },
@@ -136,7 +136,8 @@
       "isHollowTongue": false,
       "harvesterPoisonBane": false,
       "frogPesterOwnerUuid": "",
-      "frogPesterOwnerName": ""
+      "frogPesterOwnerName": "",
+      "attacks": []
     },
     "party": {
       "templates": [
@@ -159,6 +160,7 @@
   "Item": {
     "types": [
       "whisperStone",
+      "corruptedWhisperStone",
       "sammich",
       "tinkerTool"
     ],
@@ -175,7 +177,8 @@
       "identified": false,
       "drained": false,
       "table": 0,
-      "row": 0
+      "row": 0,
+      "manualPending": false
     },
     "sammich": {
       "templates": [
@@ -192,6 +195,12 @@
       "preset": "",
       "tier": 1,
       "row": 0
+    },
+    "corruptedWhisperStone": {
+      "templates": [
+        "base"
+      ],
+      "preset": ""
     }
   }
 }

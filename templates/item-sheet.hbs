@@ -8,6 +8,13 @@
   </header>
 
   <section class="item-content">
+    {{#if isCorruptedWhisperStone}}
+      <label>Corrupted Whisper Stone Type
+        <select name="system.preset" data-item-preset>
+          {{#each presetOptions}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </label>
+    {{/if}}
     {{#if isWhisperStone}}
       <div class="two-col item-flags">
         <label><input type="checkbox" name="system.identified" {{#if system.identified}}checked{{/if}}/> Identified</label>

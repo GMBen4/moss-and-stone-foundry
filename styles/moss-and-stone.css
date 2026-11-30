@@ -153,7 +153,7 @@
 }
 .combat-controls {
   display: grid;
-  grid-template-columns: 88px minmax(170px, .9fr) 1.6fr;
+  grid-template-columns: minmax(170px, .9fr) 1.6fr;
   gap: 7px;
   align-items: end;
 }
@@ -349,3 +349,378 @@
 .moss-and-stone .path-action-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:7px 0; }
 .moss-and-stone .path-action-grid button:last-child { grid-column:1 / -1; }
 .moss-and-stone .status-note { margin:7px 0; padding:7px 9px; border-left:3px solid #6b7b59; background:rgba(255,255,255,.22); }
+
+/* v1.1.0 — player-controlled roll resolution */
+.chat-message .moss-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.chat-message .moss-chat-actions button,
+.chat-message .moss-explode-button {
+  flex: 1 1 90px;
+  min-height: 30px;
+  border: 1px solid #52634a;
+  border-radius: 999px;
+  background: linear-gradient(#e4e2ca, #c7c6ac);
+  color: #283124;
+  font-weight: 800;
+}
+.chat-message .moss-roll-decision {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(72,84,64,.32);
+}
+.chat-message .moss-roll-decision.resolved { opacity: .82; }
+.chat-message .moss-decision-note { font-size: .9em; }
+.chat-message .moss-explode-control {
+  margin-top: 7px;
+  padding: 7px;
+  border: 1px dashed rgba(72,84,64,.55);
+  border-radius: 6px;
+  background: rgba(255,255,255,.22);
+}
+
+/* v1.1.0 — Harvester coating should read as an active state, not passive text */
+.moss-and-stone .harvester-coating-pill {
+  display: inline-block;
+  min-width: 150px;
+  padding: 5px 14px;
+  text-align: center;
+  border: 2px solid #697064;
+  border-radius: 999px;
+  background: rgba(210,210,195,.65);
+  color: #343a31;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .035em;
+}
+.moss-and-stone .harvester-coating-pill.is-active {
+  border-color: #2c641f;
+  background: linear-gradient(#55b536, #3c9727);
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(48,103,33,.16), inset 0 1px 0 rgba(255,255,255,.35);
+}
+
+.chat-message .moss-chat-actions button {
+  white-space: nowrap;
+  font-size: 0.92em;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.chat-message .moss-chat-actions button.is-unavailable {
+  opacity: .58;
+}
+
+
+/* v1.2.0 — Predator side-based Combat Tracker */
+#combat [data-action="rollInitiative"],
+#combat [data-action="rollAll"],
+#combat [data-action="rollNPC"],
+#combat [data-action="resetAll"],
+.combat-sidebar [data-action="rollInitiative"],
+.combat-sidebar [data-action="rollAll"],
+.combat-sidebar [data-action="rollNPC"] {
+  display: none !important;
+}
+
+.moss-side-status {
+  display: grid;
+  gap: 4px;
+  margin: 6px;
+  padding: 8px 10px;
+  border: 1px solid #59654d;
+  border-radius: 6px;
+  background: rgba(218, 220, 192, .94);
+  color: #263120;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
+}
+.moss-side-status strong { font-size: .95rem; }
+.moss-side-status span { font-size: .78rem; }
+.moss-side-status button {
+  min-height: 28px;
+  border: 1px solid #44543a;
+  border-radius: 999px;
+  background: linear-gradient(#789260,#596f48);
+  color: white;
+  font-weight: 800;
+}
+#combat .combatant.moss-side-active,
+.combat-sidebar .combatant.moss-side-active {
+  box-shadow: inset 4px 0 0 #4a9c35;
+}
+#combat .combatant.moss-side-acted,
+.combat-sidebar .combatant.moss-side-acted {
+  opacity: .55;
+}
+.moss-combat-done {
+  width: auto !important;
+  min-width: 48px;
+  min-height: 24px;
+  margin-left: 6px;
+  padding: 2px 8px !important;
+  border: 1px solid #405338 !important;
+  border-radius: 999px !important;
+  background: #63834f !important;
+  color: #fff !important;
+  font-size: .72rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
+
+
+/* v1.2.1 — Moss & Stone side-combat polish */
+#combat .combatant .token-initiative,
+#combat .combatant .combatant-initiative,
+#combat .combatant .initiative,
+.combat-sidebar .combatant .token-initiative,
+.combat-sidebar .combatant .combatant-initiative,
+.combat-sidebar .combatant .initiative {
+  display: none !important;
+}
+#combat .combatant.moss-turn-spotlight,
+.combat-sidebar .combatant.moss-turn-spotlight {
+  box-shadow: inset 4px 0 0 #45b83c, 0 0 0 2px rgba(69,184,60,.70), 0 0 10px rgba(69,184,60,.45) !important;
+  background: rgba(69,184,60,.12) !important;
+}
+.moss-combat-actions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  align-items: center;
+}
+.moss-combat-take-turn,
+.moss-combat-done {
+  width: auto !important;
+  min-height: 24px;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  font-size: .68rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+}
+.moss-combat-take-turn {
+  min-width: 62px;
+  border: 1px solid #337d2d !important;
+  background: #72ad5c !important;
+  color: #14210f !important;
+}
+.moss-turn-spotlight .moss-combat-take-turn {
+  background: #8fd879 !important;
+}
+
+
+/* v1.3.7 — player-sheet stat cleanup and double-digit resources */
+.moss-sheet .stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.moss-sheet .stat-title {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.moss-sheet .stat-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+}
+.moss-sheet .stat-controls .counter {
+  justify-content: center;
+}
+.moss-sheet .stat-strip input.wide-number,
+.moss-sheet .resource-row input.wide-number {
+  width: 58px;
+  min-width: 58px;
+}
+.moss-sheet .resource-row .counter input {
+  width: 58px;
+  min-width: 58px;
+}
+
+
+/* v1.3.8 — centered resource cards */
+.moss-sheet .resource-row > label.resource-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 0;
+  text-align: center;
+}
+.moss-sheet .resource-title {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.moss-sheet .resource-row .counter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.moss-sheet .resource-row input.wide-number {
+  width: 58px;
+  min-width: 58px;
+  text-align: center;
+}
+.moss-sheet .resource-row .resource-roll {
+  width: 100%;
+  margin-top: 1px;
+}
+
+
+/* v1.4.0 — NPC sheet attack builder and compact combat header */
+.moss-sheet .npc-stat-strip {
+  grid-template-columns: 1.45fr .72fr 1fr 1.05fr;
+  align-items: stretch;
+}
+.moss-sheet .npc-stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  text-align: center;
+}
+.moss-sheet .npc-stat-card > b { width: 100%; text-align: center; }
+.moss-sheet .npc-stat-controls { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+.moss-sheet .npc-strikes-card .counter { justify-content: center; flex-wrap: nowrap; }
+.moss-sheet .npc-strikes-card input.wide-number { width: 58px; min-width: 58px; }
+.moss-sheet .hollow-status-card label { margin: 0; display: flex; align-items: center; gap: 5px; font-weight: 700; }
+
+.moss-sheet .npc-attacks-block {
+  margin: 9px 0;
+  padding: 8px;
+  border: 1px solid #606856;
+  border-radius: 6px;
+  background: rgba(220, 219, 197, .70);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+.moss-sheet .npc-attacks-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(76,86,67,.55); padding-bottom: 5px; margin-bottom: 6px; }
+.moss-sheet .npc-attacks-heading h3 { margin: 0; }
+.moss-sheet .npc-attacks-heading button { min-width: 88px; }
+.moss-sheet .npc-attack-row { display: grid; grid-template-columns: minmax(150px,1fr) 92px 112px 62px 34px; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(76,86,67,.22); }
+.moss-sheet .npc-attack-row:last-of-type { border-bottom: 0; }
+.moss-sheet .npc-attack-name { width: 100%; min-width: 0; }
+.moss-sheet .npc-attack-dice { margin: 0; display: flex; align-items: center; gap: 4px; }
+.moss-sheet .npc-attack-dice input { width: 48px; text-align: center; }
+.moss-sheet .npc-attack-contested { margin: 0; display: flex; align-items: center; gap: 5px; }
+.moss-sheet .npc-attack-remove { font-size: 20px; line-height: 1; padding: 0; min-width: 32px; height: 30px; }
+.moss-sheet .empty-npc-attacks { margin: 7px 2px 2px; opacity: .72; font-style: italic; }
+.moss-chat .moss-npc-contest-button { margin-top: 6px; width: 100%; font-weight: 800; }
+.moss-chat .moss-contest-result { font-size: 1.12em; font-weight: 900; text-align: center; padding: 6px; }
+.moss-contest-dialog label { display: block; margin: 8px 0; font-weight: 700; }
+.moss-contest-dialog input[type="number"] { width: 70px; margin-left: 8px; }
+.moss-contest-dialog .moss-contest-mods { display: flex; gap: 18px; align-items: center; }
+.moss-contest-dialog .moss-contest-mods label { display: flex; gap: 5px; align-items: center; margin: 4px 0; }
+@media (max-width: 700px) {
+  .moss-sheet .npc-stat-strip { grid-template-columns: 1fr 1fr; }
+  .moss-sheet .npc-attack-row { grid-template-columns: minmax(120px,1fr) 80px; }
+  .moss-sheet .npc-attack-contested, .moss-sheet .npc-attack-row button { width: 100%; }
+}
+
+
+/* v1.5.0 — GM Oracle */
+.moss-oracle-window .window-content {
+  padding: 0;
+  background: #e8f2e3;
+  color: #243326;
+}
+.moss-oracle {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: linear-gradient(180deg, #eef7ea 0%, #e3efde 100%);
+  color: #243326;
+  min-height: 100%;
+}
+.moss-oracle .oracle-header { border-bottom-color: rgba(62, 91, 66, .35); }
+.moss-oracle .oracle-row {
+  border-color: rgba(70, 102, 74, .32);
+  background: rgba(255, 255, 255, .38);
+}
+.moss-oracle button { color: inherit; }
+.moss-oracle .oracle-header { display:flex; align-items:center; justify-content:center; min-height:48px; border-bottom:1px solid var(--color-border-light-primary); padding:0 0 10px; text-align:center; }
+.moss-oracle .oracle-heading { width:100%; text-align:center; }
+.moss-oracle .oracle-header h2 { margin:0; text-align:center; }
+.moss-oracle .oracle-header p { margin:3px 0 0; opacity:.72; }
+.moss-oracle .oracle-section { display:flex; flex-direction:column; gap:8px; }
+.moss-oracle .oracle-section h3 { margin:0; text-align:center; }
+.moss-oracle .oracle-list { display:flex; flex-direction:column; gap:6px; }
+.moss-oracle .oracle-row { display:grid; grid-template-columns:minmax(180px,1fr) 92px auto; align-items:center; gap:8px; padding:7px; border:1px solid rgba(128,128,128,.35); border-radius:7px; background:rgba(0,0,0,.08); }
+.moss-oracle .oracle-npc-row { grid-template-columns:minmax(180px,1fr) 92px; }
+.moss-oracle .oracle-actor { display:flex; align-items:center; gap:8px; min-width:0; text-align:left; padding:3px 6px; }
+.moss-oracle .oracle-actor img { width:38px; height:38px; object-fit:cover; border:0; border-radius:50%; flex:0 0 38px; }
+.moss-oracle .oracle-actor-text { display:flex; flex-direction:column; min-width:0; }
+.moss-oracle .oracle-actor-text strong, .moss-oracle .oracle-actor-text small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.moss-oracle .oracle-actor-text small { opacity:.72; }
+.moss-oracle .oracle-strikes { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.moss-oracle .oracle-strikes span { font-size:.72rem; text-transform:uppercase; opacity:.72; }
+.moss-oracle .oracle-strikes strong { font-size:1.08rem; }
+.moss-oracle .oracle-rewards { display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; }
+.moss-oracle .oracle-rewards button { white-space:nowrap; }
+.moss-oracle .oracle-note, .moss-oracle .oracle-empty { margin:0; font-size:.85rem; opacity:.8; }
+.moss-oracle-directory-button { margin-top:6px; width:100%; }
+@media (max-width: 560px) {
+  .moss-oracle .oracle-row, .moss-oracle .oracle-npc-row { grid-template-columns:1fr 82px; }
+  .moss-oracle .oracle-rewards { grid-column:1 / -1; justify-content:stretch; }
+  .moss-oracle .oracle-rewards button { flex:1 1 140px; }
+}
+
+/* v1.5.6 — Oracle acorn uses a pseudo-element so Foundry keeps the native tool-button square. */
+.moss-acorn-control-icon {
+  /* Intentionally do not set size, background, mask, border, or display here.
+     Foundry owns the control-tool button styling. */
+}
+.moss-acorn-control-icon::before {
+  content: "";
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  vertical-align: -0.18em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='black' d='M37 5c5 2 8 6 9 11 4 1 8 3 11 6-3 5-8 8-14 9 1 10-5 23-18 29C12 53 7 40 11 30c-5-2-8-5-10-10 7-6 15-8 24-6 2-5 6-8 12-9zm-9 15c-7-2-14-1-20 3 2 3 5 5 9 6 9 2 18 0 25-5-4-3-9-4-14-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='black' d='M37 5c5 2 8 6 9 11 4 1 8 3 11 6-3 5-8 8-14 9 1 10-5 23-18 29C12 53 7 40 11 30c-5-2-8-5-10-10 7-6 15-8 24-6 2-5 6-8 12-9zm-9 15c-7-2-14-1-20 3 2 3 5 5 9 6 9 2 18 0 25-5-4-3-9-4-14-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* v1.8.2 — compact GM-only side-combat controls */
+.moss-combat-gm-controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+
+/* v1.9.0 — defender To Hit replaces attacker-set TN */
+.moss-sheet .to-hit-substat {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(76, 86, 67, .35);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.moss-sheet .to-hit-substat input {
+  width: 46px;
+  min-width: 46px;
+  text-align: center;
+}
+.moss-sheet .npc-stat-card input[name="system.toHit"] {
+  width: 52px;
+  min-width: 52px;
+  text-align: center;
+}

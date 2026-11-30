@@ -18,19 +18,36 @@
     </div>
   </header>
 
+  <nav class="sheet-tabs tabs" data-group="primary">
+    <a class="item" data-tab="main">Character</a>
+    <a class="item" data-tab="abilities">Species & Path</a>
+    <a class="item" data-tab="gear">Gear</a>
+    <a class="item" data-tab="notes">Notes</a>
+  </nav>
+
   <section class="stat-strip">
-    <div><b>Strikes</b><span class="counter"><button type="button" data-adjust="strikes.value" data-delta="-1">−</button><input type="number" name="system.strikes.value" value="{{system.strikes.value}}"/><span>/</span><input type="number" name="system.strikes.max" value="{{system.strikes.max}}"/><button type="button" data-adjust="strikes.value" data-delta="1">+</button></span></div>
-    <div><b>Armor</b><input type="number" name="system.armorSave" value="{{system.armorSave}}"/><button type="button" data-roll="armor">Roll</button></div>
-    <div><b>Miraculous</b><input type="number" name="system.miraculousSave" value="{{system.miraculousSave}}"/><button type="button" data-roll="miraculous">Roll</button></div>
-    <div><b>Predator</b><input type="number" name="system.predatorDice" value="{{system.predatorDice}}"/><span>d6</span></div>
+    <div class="stat-card stat-strikes">
+      <b class="stat-title">Strikes</b>
+      <div class="stat-controls"><span class="counter"><button type="button" data-adjust="strikes.value" data-delta="-1">−</button><input class="wide-number" type="number" name="system.strikes.value" value="{{system.strikes.value}}"/><span>/</span><input class="wide-number" type="number" name="system.strikes.max" value="{{system.strikes.max}}"/><button type="button" data-adjust="strikes.value" data-delta="1">+</button></span></div>
+    </div>
+    <div class="stat-card armor-stat-card">
+      <b class="stat-title">Armor</b>
+      <div class="stat-controls"><input type="number" name="system.armorSave" value="{{system.armorSave}}"/><button type="button" data-roll="armor">Roll</button></div>
+      <div class="to-hit-substat"><span>To Hit</span><input type="number" name="system.toHit" value="{{system.toHit}}" min="2" max="6"/></div>
+    </div>
+    <div class="stat-card">
+      <b class="stat-title">Miraculous</b>
+      <div class="stat-controls"><input type="number" name="system.miraculousSave" value="{{system.miraculousSave}}"/><button type="button" data-roll="miraculous">Roll</button></div>
+    </div>
+    <div class="stat-card">
+      <b class="stat-title">Predator</b>
+      <div class="stat-controls"><input type="number" name="system.predatorDice" value="{{system.predatorDice}}"/><span>d6</span></div>
+    </div>
   </section>
 
   <section class="combat-quickbar">
     <h3>Combat</h3>
     <div class="combat-controls">
-      <label class="attack-tn">Attack TN
-        <input type="number" name="system.attackTarget" value="{{system.attackTarget}}" min="2" max="6"/>
-      </label>
       <label class="attack-style">Attack Style
         <select name="system.attackStyle">
           <option value="melee" {{#if (eq system.attackStyle "melee")}}selected{{/if}}>Melee Weapon</option>
@@ -96,6 +113,7 @@
   </section>
 
   <section class="status-panel">
+    <div class="roll-bar"><button type="button" data-roll="d6">1d6 Check</button><button type="button" data-roll="boon">Boon</button><button type="button" data-roll="bane">Bane</button></div>
     <div class="predator-status status-dashboard">
       <span class="status-chip"><strong>Round:</strong> {{predatorStateLabel}}</span>
       <span class="status-chip"><strong>Karma:</strong> {{karmaStateLabel}}</span>
@@ -111,21 +129,23 @@
   </section>
 
   <section class="resource-row">
-    <label>Karma <span class="counter"><button type="button" data-adjust="karma" data-delta="-1">−</button><input type="number" name="system.karma" value="{{system.karma}}"/><button type="button" data-adjust="karma" data-delta="1">+</button></span></label>
-    <label>Hero Dice <span class="counter"><button type="button" data-adjust="heroDice" data-delta="-1">−</button><input type="number" name="system.heroDice" value="{{system.heroDice}}"/><button type="button" data-adjust="heroDice" data-delta="1">+</button></span></label>
-    <label>Poison Marks <span class="counter"><button type="button" data-adjust="poisonMarks" data-delta="-1">−</button><input type="number" name="system.poisonMarks" value="{{system.poisonMarks}}"/><button type="button" data-adjust="poisonMarks" data-delta="1">+</button></span><button type="button" data-roll="poison">Poison Save / Daily Save</button></label>
+    <label class="resource-card">
+      <b class="resource-title">Karma</b>
+      <span class="counter"><button type="button" data-adjust="karma" data-delta="-1">−</button><input class="wide-number" type="number" name="system.karma" value="{{system.karma}}"/><button type="button" data-adjust="karma" data-delta="1">+</button></span>
+    </label>
+    <label class="resource-card">
+      <b class="resource-title">Hero Dice</b>
+      <span class="counter"><button type="button" data-adjust="heroDice" data-delta="-1">−</button><input class="wide-number" type="number" name="system.heroDice" value="{{system.heroDice}}"/><button type="button" data-adjust="heroDice" data-delta="1">+</button></span>
+    </label>
+    <label class="resource-card resource-poison">
+      <b class="resource-title">Poison Marks</b>
+      <span class="counter"><button type="button" data-adjust="poisonMarks" data-delta="-1">−</button><input class="wide-number" type="number" name="system.poisonMarks" value="{{system.poisonMarks}}"/><button type="button" data-adjust="poisonMarks" data-delta="1">+</button></span>
+      <button class="resource-roll" type="button" data-roll="poison">Poison Save / Daily Save</button>
+    </label>
   </section>
-
-  <nav class="sheet-tabs tabs" data-group="primary">
-    <a class="item" data-tab="main">Character</a>
-    <a class="item" data-tab="abilities">Species & Path</a>
-    <a class="item" data-tab="gear">Gear</a>
-    <a class="item" data-tab="notes">Notes</a>
-  </nav>
 
   <section class="sheet-body">
     <div class="tab" data-group="primary" data-tab="main">
-      <div class="roll-bar"><button type="button" data-roll="d6">1d6 Check</button><button type="button" data-roll="boon">Boon</button><button type="button" data-roll="bane">Bane</button></div>
 
       <section class="choice-block">
         <h3>Inclinations</h3>
@@ -183,7 +203,7 @@
               <select name="system.scarredBoon2" data-scarred-config>{{#each scarredBoon2Options}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
             </label>
           </div>
-          <p class="rules-note">Scarred grants +1 Boon to two action types and those Boons stack with other sources. Karma remains permanently unavailable. Choose Other / Manual for a type the sheet cannot classify automatically.</p>
+          <p class="rules-note">Scarred grants +1 Boon to two action types and those Boons stack with other sources. Karma remains permanently unavailable.</p>
         {{/if}}
       </section>
       {{/if}}
@@ -271,7 +291,7 @@
           <button type="button" data-scholar-action="collector-start" {{#if scholarCollectorInitialized}}disabled{{/if}}>Collector — Start with 3 Random Stones</button>
           <button type="button" data-scholar-action="collector-safezone">Collector — Gain Safe Zone Stone</button>
         </div>
-        <p class="rules-note"><strong>Tactician:</strong> the next Predator Round uses this Scholar's own Predator Rating and can spend Karma on that roll. <strong>Collector:</strong> start with 3 random Whisper Stones and gain 1 random Whisper Stone when visiting a Tier 2 or Tier 3 Safe Zone. <strong>Whisper Stone Enthusiast:</strong> Scholars identify Whisper Stones immediately. <strong>I Read the Manual:</strong> already resolves automatically when using a Whisper Stone.</p>
+        <p class="rules-note"><strong>Tactician:</strong> the next Predator Round uses this Scholar's own Predator Rating and can spend Karma on that roll. <strong>Collector:</strong> start with 3 random Whisper Stones and gain 1 random Whisper Stone when visiting a Tier 2 or Tier 3 Safe Zone. <strong>Whisper Stone Enthusiast:</strong> Scholars identify Whisper Stones immediately. <strong>I Read the Manual:</strong> when you use a Whisper Stone, resolve the 1d6 preservation roll yourself from the button on its chat card.</p>
       </section>
       {{/if}}
 
@@ -379,7 +399,7 @@
       <section class="choice-block path-resource-block">
         <h3>Harvester — Poison Kit & Harvests</h3>
         <div class="path-resource-line"><strong>Poison Kit Uses</strong><span class="path-resource-value">{{poisonKitUses}} / 6</span></div>
-        <div class="path-resource-line"><strong>Weapon Coating</strong><span class="path-resource-value">{{harvesterCoatingLabel}}</span></div>
+        <div class="path-resource-line coating-resource-line"><strong>Weapon Coating</strong><span class="path-resource-value harvester-coating-pill {{#if system.harvesterCoating}}is-active{{/if}}">{{harvesterCoatingLabel}}</span></div>
         <div class="path-action-grid">
           <button type="button" data-harvester-action="coat-damage">Coat Weapon — +1 Strike</button>
           <button type="button" data-harvester-action="coat-bane">Coat Weapon — Bane</button>
@@ -445,16 +465,30 @@
           <article class="inventory-item {{#if drained}}is-drained{{/if}}">
             <div class="inventory-main">
               <strong>{{name}}</strong>
-              {{#if drained}}<span class="item-state">DRAINED</span>{{else}}{{#unless identified}}<span class="item-state">UNIDENTIFIED</span>{{/unless}}{{/if}}
+              {{#if drained}}<span class="item-state">DRAINED</span>{{else}}{{#if manualPending}}<span class="item-state">AWAITING MANUAL ROLL</span>{{else}}{{#unless identified}}<span class="item-state">UNIDENTIFIED</span>{{/unless}}{{/if}}{{/if}}
               {{#if ../studentStoneKnowledge}}<p>{{description}}</p>{{else}}{{#if identified}}<p>{{description}}</p>{{else}}<p class="rules-note">Its power is unknown. A Student can identify it, or it can be identified at a Tier 2 or 3 Safe Zone.</p>{{/if}}{{/if}}
             </div>
             <div class="inventory-actions">
-              <button type="button" data-item-use="{{id}}" {{#if drained}}disabled{{/if}}>Use</button>
+              <button type="button" data-item-use="{{id}}" {{#if drained}}disabled{{else}}{{#if manualPending}}disabled{{/if}}{{/if}}>Use</button>
               <button type="button" data-item-edit="{{id}}">Edit</button>
               <button type="button" data-item-delete="{{id}}">Delete</button>
             </div>
           </article>
         {{else}}<p class="empty-inventory">No Whisper Stones.</p>{{/each}}
+      </section>
+
+      <section class="inventory-block">
+        <div class="inventory-heading"><h3>Corrupted Whisper Stones</h3><span class="rules-note">Rare GM-selected stones. They are not depleted by use.</span></div>
+        {{#each corruptedWhisperStoneItems}}
+          <article class="inventory-item">
+            <div class="inventory-main"><strong>{{name}}</strong><p>{{description}}</p></div>
+            <div class="inventory-actions">
+              <button type="button" data-item-use="{{id}}">Post / Use</button>
+              <button type="button" data-item-edit="{{id}}">Edit</button>
+              <button type="button" data-item-delete="{{id}}">Delete</button>
+            </div>
+          </article>
+        {{else}}<p class="empty-inventory">No Corrupted Whisper Stones.</p>{{/each}}
       </section>
 
       <section class="inventory-block">

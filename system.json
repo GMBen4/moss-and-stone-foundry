@@ -2,10 +2,10 @@
   "id": "moss-and-stone",
   "title": "Moss and Stone for EZD6",
   "description": "A lightweight Foundry VTT system for Moss and Stone layered on the EZD6 core rules.",
-  "version": "1.0.0",
+  "version": "1.9.1",
   "compatibility": {
-    "minimum": "12",
-    "verified": "13"
+    "minimum": "14",
+    "verified": "14.369"
   },
   "authors": [
     {
@@ -26,5 +26,5 @@
   "secondaryTokenAttribute": "karma",
   "url": "https://github.com/GMBen4/moss-and-stone-foundry",
   "manifest": "https://raw.githubusercontent.com/GMBen4/moss-and-stone-foundry/main/system.json",
-  "download": "https://github.com/GMBen4/moss-and-stone-foundry/releases/download/v1.0.0/moss-and-stone-v1.0.0.zip"
+  "download": "https://github.com/GMBen4/moss-and-stone-foundry/releases/download/v1.2.4/moss-and-stone-v1.2.4.zip"
 }
