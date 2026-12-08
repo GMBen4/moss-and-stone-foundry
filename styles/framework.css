@@ -1,0 +1,106 @@
+.moss-and-stone-framework, .moss-chat, .moss-roll-card, .moss-theme-preview { --fw-bg:var(--moss-fw-bg,#202b22); --fw-panel:var(--moss-fw-panel,#344638); --fw-field:var(--moss-fw-field,#172019); --fw-border:var(--moss-fw-border,#627959); --fw-accent:var(--moss-fw-accent,#557c49); --fw-text:var(--moss-fw-text,#edf2df); --fw-muted:var(--moss-fw-muted,#b9c6a8); --fw-success:var(--moss-fw-success,#a5e3b9); --fw-failure:var(--moss-fw-failure,#ffb1b1); --fw-focus:var(--moss-fw-focus,#d0e7a8); --fw-accent-text:var(--moss-fw-accent-text,#ffffff); --fw-space:12px; --fw-border-width:var(--moss-fw-border-width,1px); --fw-font-size:var(--moss-fw-font-size,14px); }
+/* Framework-derived visual layer. Existing data attributes and automation retained. */
+.moss-and-stone-framework.sheet.actor .window-content,
+.moss-and-stone-framework.sheet.item .window-content,
+.moss-and-stone-framework.moss-oracle-window .window-content { background:var(--fw-bg); color:var(--fw-text); padding:0; overflow:hidden; }
+.moss-and-stone-framework .moss-sheet,.moss-and-stone-framework .moss-item-sheet,.moss-and-stone-framework .moss-oracle {background:var(--fw-bg);color:var(--fw-text);border:0;box-shadow:none;border-radius:0;padding:12px;min-height:0;box-sizing:border-box;font-size:14px;}
+.moss-and-stone-framework .moss-sheet,.moss-and-stone-framework .moss-item-sheet {height:100%;overflow:auto;scrollbar-color:var(--fw-border) var(--fw-bg);container-type:inline-size;}
+.moss-and-stone-framework .moss-oracle {min-height:100%;overflow:auto;}
+.moss-and-stone-framework .sheet-header {background:var(--fw-panel);border:1px solid var(--fw-border);border-radius:8px;padding:12px;box-shadow:none;}
+.moss-and-stone-framework .profile-img {border:2px solid var(--fw-border);border-radius:8px;box-shadow:none;width:80px;height:80px;}
+.moss-and-stone-framework .header-fields {min-width:0;}
+.moss-and-stone-framework .name {font-size:22px;height:38px;}
+.moss-and-stone-framework :is(input:not([type=checkbox]),textarea,select) {background:var(--fw-field);color:var(--fw-text);border:1px solid var(--fw-border);border-radius:5px;box-shadow:none;}
+.moss-and-stone-framework select option {background:var(--fw-field);color:var(--fw-text);}
+.moss-and-stone-framework input[type=checkbox] {accent-color:var(--fw-accent);}
+.moss-and-stone-framework :is(h1,h2,h3,h4) {color:var(--fw-text);text-shadow:none;border-color:var(--fw-border);}
+.moss-and-stone-framework :is(label,.rules-note,.oracle-note,.oracle-empty,.empty-inventory) {color:var(--fw-muted);opacity:1;}
+.moss-and-stone-framework :is(.stat-strip>div,.resource-row > .resource-card,.party-panel,.choice-block,.combat-quickbar,.status-panel>div,.inventory-block,.npc-attacks-block,.oracle-row,.combat-roster-row,.path-resource-line,.status-note,.active-sammich,.inventory-item,.predator-status,.status-chip,.harvester-coating-pill) {background:var(--fw-panel);border:1px solid var(--fw-border);color:var(--fw-text);box-shadow:none;border-radius:7px;}
+.moss-and-stone-framework :is(.stat-strip>div,.resource-row > .resource-card,.choice-block,.combat-quickbar,.inventory-block,.npc-attacks-block) {padding:10px;}
+.moss-and-stone-framework :is(.stat-title,.resource-title) {color:var(--fw-muted);font-size:12px;letter-spacing:.025em;}
+.moss-and-stone-framework :is(.counter,.stat-controls,.npc-stat-controls) input {font-size:16px;font-weight:700;}
+.moss-and-stone-framework .counter input.wide-number {width:42px;min-width:0;}
+.moss-and-stone-framework .counter button {width:28px;min-width:28px;padding:0;}
+.moss-and-stone-framework .stat-strip {grid-template-columns:1.45fr 1fr 1fr 1fr;gap:8px;}
+.moss-and-stone-framework .resource-row {grid-template-columns:1fr 1fr 1.4fr;gap:8px;margin:10px 0;}
+.moss-and-stone-framework .sheet-tabs {position:sticky;top:0;z-index:5;background:var(--fw-bg);border:1px solid var(--fw-border);border-radius:7px;padding:4px;gap:4px;overflow:visible;box-shadow:0 3px 6px #0003;}
+.moss-and-stone-framework .sheet-tabs .item {background:var(--fw-panel);color:var(--fw-text);border:0;border-radius:4px;text-shadow:none;white-space:normal;}
+.moss-and-stone-framework .sheet-tabs .item.active {background:var(--fw-accent);color:var(--fw-accent-text);box-shadow:none;}
+.moss-and-stone-framework :is(.moss-sheet,.moss-item-sheet,.moss-oracle) button {background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-border);border-radius:5px;box-shadow:none;min-height:30px;white-space:normal;}
+.moss-and-stone-framework :is(.moss-sheet,.moss-item-sheet,.moss-oracle) button:hover:not(:disabled) {background:var(--fw-accent);color:var(--fw-accent-text);box-shadow:none;}
+.moss-and-stone-framework :focus-visible,.moss-chat :focus-visible {outline:2px solid var(--fw-focus);outline-offset:2px;}
+.moss-and-stone-framework :is(.danger-status) {background:var(--fw-field);color:var(--fw-failure);border:1px solid var(--fw-failure);}
+.moss-and-stone-framework .harvester-coating-pill.is-active {background:var(--fw-field);color:var(--fw-success);border-color:var(--fw-success);}
+.moss-and-stone-framework :is(.inventory-heading,.npc-attacks-heading,.to-hit-substat,.combat-roster,.oracle-header) {border-color:var(--fw-border);}
+.moss-and-stone-framework .item-state {border-color:var(--fw-border);color:var(--fw-muted);}
+.chat-message :is(.moss-chat,.moss-roll-card) {background:var(--fw-bg);color:var(--fw-text);border-color:var(--fw-border);border-left-color:var(--fw-accent);box-shadow:none;border-radius:7px;}
+.chat-message .moss-chat::before {display:none;}
+.chat-message .moss-chat h3,.chat-message .moss-chat-table th {color:var(--fw-text);border-color:var(--fw-border);}
+.chat-message .moss-chat-table td,.chat-message .moss-roll-decision {border-color:var(--fw-border);}
+.chat-message .moss-chat-success {border-left-color:var(--fw-success);}
+.chat-message .moss-chat-danger {border-left-color:var(--fw-failure);}
+.chat-message .moss-result.success {background:var(--fw-field);color:var(--fw-success);border-color:var(--fw-success);}
+.chat-message .moss-result.failure {background:var(--fw-field);color:var(--fw-failure);border-color:var(--fw-failure);}
+.chat-message .moss-chat :is(button,.moss-explode-control) {background:var(--fw-panel);color:var(--fw-text);border-color:var(--fw-border);box-shadow:none;}
+@container (max-width: 650px) {
+ .moss-and-stone-framework .stat-strip {grid-template-columns:1fr 1fr;}
+ .moss-and-stone-framework .combat-controls,.moss-and-stone-framework .enemy-combat-controls {grid-template-columns:1fr;}
+ .moss-and-stone-framework .npc-attack-row {grid-template-columns:minmax(100px,1fr) 90px;}
+ .moss-and-stone-framework .resource-row {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .moss-and-stone-framework .resource-poison {grid-column:1 / -1;}
+}
+@container (max-width: 390px) {
+ .moss-and-stone-framework :is(.stat-strip,.resource-row,.identity-grid,.two-col,.combat-buttons) {grid-template-columns:1fr;}
+ .moss-and-stone-framework .sheet-tabs {flex-wrap:wrap;}
+}
+
+/* Dynamic themes and independent personal accessibility preferences. */
+.moss-and-stone-framework :is(.moss-sheet,.moss-item-sheet,.moss-oracle),.chat-message :is(.moss-chat,.moss-roll-card){font-size:var(--fw-font-size);line-height:1.35;}
+.moss-and-stone-framework :is(.stat-title,.resource-title){font-size:.86em;}
+.moss-and-stone-framework .name{font-size:1.55em;min-height:2em;height:auto;}
+.moss-and-stone-framework :is(.counter,.stat-controls,.npc-stat-controls) input{font-size:1.14em;}
+.moss-and-stone-framework :where(input:not([type=checkbox]),textarea,select,button){font-size:inherit;}
+.moss-and-stone-framework :is(.sheet-header,.stat-strip>div,.resource-row > .resource-card,.party-panel,.choice-block,.combat-quickbar,.inventory-block,.npc-attacks-block,.oracle-row,.status-chip,.sheet-tabs,input:not([type=checkbox]),textarea,select,button){border-width:var(--fw-border-width);}
+.chat-message :is(.moss-chat,.moss-roll-card){border-top-width:var(--fw-border-width);border-right-width:var(--fw-border-width);border-bottom-width:var(--fw-border-width);}
+.chat-message .moss-result.success::before{content:'✓ ';}
+.chat-message .moss-result.failure::before{content:'✕ ';}
+.moss-theme-designer .window-content{overflow:auto;background:var(--fw-bg);color:var(--fw-text);}
+.moss-theme-form{display:flex;flex-direction:column;gap:12px;padding:12px;font-size:14px;color:var(--fw-text);}
+.moss-theme-form label{display:block;color:var(--fw-text);font-weight:600;}
+.moss-theme-form label select,.moss-theme-form label input[type=range]{display:block;width:100%;margin-top:6px;}
+.moss-theme-form output{float:right;font-variant-numeric:tabular-nums;color:var(--fw-muted);}
+.moss-theme-form .moss-theme-check{display:flex;align-items:center;gap:8px;}
+.moss-theme-controls{display:flex;flex-direction:column;gap:12px;border:1px solid var(--fw-border);background:var(--fw-panel);border-radius:8px;padding:12px;}
+.moss-theme-controls[hidden]{display:none;}
+.moss-theme-form input[type=range]{accent-color:var(--fw-accent);height:20px;padding:0;border:0;background:transparent;}
+.moss-theme-form input.moss-hue-range{appearance:none;background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red);height:16px;border-radius:8px;}
+.moss-hue-range::-webkit-slider-thumb{appearance:none;background:white;border:2px solid #242424;border-radius:50%;width:20px;height:20px;cursor:ew-resize;}
+.moss-hue-range::-moz-range-thumb{background:white;border:2px solid #242424;border-radius:50%;width:18px;height:18px;cursor:ew-resize;}
+.moss-theme-preview{padding:12px;background:var(--fw-bg);color:var(--fw-text);border:var(--fw-border-width) solid var(--fw-border);border-radius:8px;display:grid;gap:8px;font-size:var(--fw-font-size);}
+.moss-theme-preview h3{margin:0;color:var(--fw-text);}
+.moss-preview-stats,.moss-preview-outcomes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.moss-preview-stats>div,.moss-preview-panel{background:var(--fw-panel);border:var(--fw-border-width) solid var(--fw-border);padding:8px;border-radius:6px;min-width:0;overflow-wrap:anywhere;}
+.moss-preview-stats>div{text-align:center;color:var(--fw-muted);font-size:.85em;}
+.moss-preview-stats strong{display:block;color:var(--fw-text);font-size:1.4em;}
+.moss-preview-panel label{color:var(--fw-muted);}
+.moss-preview-field,.moss-preview-accent{padding:8px;border:var(--fw-border-width) solid var(--fw-border);border-radius:4px;margin-top:6px;background:var(--fw-field);color:var(--fw-text);}
+.moss-preview-accent{background:var(--fw-accent);color:var(--fw-accent-text);text-align:center;}
+.moss-preview-outcomes{grid-template-columns:1fr 1fr;}
+.moss-preview-outcomes span{padding:6px;border:var(--fw-border-width) solid currentColor;border-radius:4px;text-align:center;background:var(--fw-field);font-weight:700;}
+.moss-preview-success{color:var(--fw-success);}.moss-preview-failure{color:var(--fw-failure);}
+.moss-theme-actions{display:flex;flex-wrap:wrap;gap:6px;}.moss-theme-actions button{flex:1 1 100px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-border);}.moss-theme-actions button[data-theme-action=save]{background:var(--fw-accent);color:var(--fw-accent-text);}
+
+/* v0.2.2: native keyboard-accessible range controls with visible color tracks. */
+.moss-theme-form .moss-slider-label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;}
+.moss-slider-value{display:flex;align-items:center;gap:8px;}
+.moss-hue-swatch{width:22px;height:22px;border:1px solid var(--fw-border);border-radius:50%;background:var(--moss-slider-hue);}
+.moss-theme-form input.moss-color-range{grid-column:1/-1;appearance:none;-webkit-appearance:none;display:block;width:100%;height:26px;margin:4px 0;cursor:ew-resize;background:transparent!important;border:0!important;box-shadow:none;padding:0;}
+.moss-theme-form .moss-color-range::-webkit-slider-runnable-track{height:14px;border-radius:8px;background:var(--moss-range-gradient);}
+.moss-theme-form .moss-color-range::-moz-range-track{height:14px;border-radius:8px;background:var(--moss-range-gradient);}
+.moss-theme-form .moss-hue-range{--moss-range-gradient:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red);}
+.moss-theme-form .moss-saturation-range{--moss-range-gradient:linear-gradient(to right,var(--moss-slider-muted),var(--moss-slider-vibrant));}
+.moss-theme-form .moss-color-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:24px;margin-top:-5px;background:#fff;border:2px solid #222;border-radius:5px;box-shadow:0 0 0 1px #fff;}
+.moss-theme-form .moss-color-range::-moz-range-thumb{width:16px;height:20px;background:#fff;border:2px solid #222;border-radius:5px;box-shadow:0 0 0 1px #fff;}
+.moss-slider-ticks{grid-column:1/-1;display:flex;justify-content:space-between;gap:2px;font-size:11px;font-weight:400;color:var(--fw-muted);}
+.moss-mode-controls{display:grid;gap:6px;font-weight:600;}.moss-mode-buttons{display:flex;gap:6px;}.moss-mode-buttons button{flex:1;background:var(--fw-field);color:var(--fw-text);border:1px solid var(--fw-border);border-radius:6px;}.moss-mode-buttons button[aria-pressed=true]{background:var(--fw-accent);color:var(--fw-accent-text);font-weight:700;}
+.moss-preview-tabs{display:flex;gap:4px;flex-wrap:wrap;}.moss-preview-tabs span{flex:1;text-align:center;padding:5px;border:var(--fw-border-width) solid var(--fw-border);border-radius:4px;background:var(--fw-panel);color:var(--fw-text);font-size:.8em;}.moss-preview-tabs span:first-child{background:var(--fw-accent);color:var(--fw-accent-text);}

@@ -45,6 +45,22 @@
     </div>
   </section>
 
+  <section class="resource-row">
+    <div class="resource-card">
+      <b class="resource-title">Karma</b>
+      <span class="counter"><button type="button" data-adjust="karma" data-delta="-1" aria-label="Decrease Karma">−</button><input class="wide-number" type="number" name="system.karma" aria-label="Karma" value="{{system.karma}}"/><button type="button" data-adjust="karma" data-delta="1" aria-label="Increase Karma">+</button></span>
+    </div>
+    <div class="resource-card">
+      <b class="resource-title">Hero Dice</b>
+      <span class="counter"><button type="button" data-adjust="heroDice" data-delta="-1" aria-label="Decrease Hero Dice">−</button><input class="wide-number" type="number" name="system.heroDice" aria-label="Hero Dice" value="{{system.heroDice}}"/><button type="button" data-adjust="heroDice" data-delta="1" aria-label="Increase Hero Dice">+</button></span>
+    </div>
+    <div class="resource-card resource-poison">
+      <b class="resource-title">Poison Marks</b>
+      <span class="counter"><button type="button" data-adjust="poisonMarks" data-delta="-1" aria-label="Decrease Poison Marks">−</button><input class="wide-number" type="number" name="system.poisonMarks" aria-label="Poison Marks" value="{{system.poisonMarks}}"/><button type="button" data-adjust="poisonMarks" data-delta="1" aria-label="Increase Poison Marks">+</button></span>
+      <button class="resource-roll" type="button" data-roll="poison">Poison Save / Daily Save</button>
+    </div>
+  </section>
+
   <section class="combat-quickbar">
     <h3>Combat</h3>
     <div class="combat-controls">
@@ -56,7 +72,19 @@
           <option value="polearm" {{#if (eq system.attackStyle "polearm")}}selected{{/if}}>Polearm</option>
           <option value="ranged" {{#if (eq system.attackStyle "ranged")}}selected{{/if}}>Ranged</option>
           <option value="mountedRanged" {{#if (eq system.attackStyle "mountedRanged")}}selected{{/if}}>Mounted Ranged</option>
-          {{#if isFrogTosser}}
+          {{#if isSwarmMaster}}<option value="swarmStrike" {{#if (eq system.attackStyle "swarmStrike")}}selected{{/if}}>Swarm Strike (Ranged)</option>{{/if}}
+        </select>
+      </label>
+      <div class="combat-buttons">
+        <button type="button" data-attack="normal">Attack</button>
+        <button type="button" data-attack="boon">Attack + Boon</button>
+        <button type="button" data-attack="bane">Attack + Bane</button>
+      </div>
+    </div>
+    <p class="rules-note">Attack Style lets the sheet apply only clear, context-free bonuses such as training, Barbarian melee weapons, polearms, mounted ranged attacks, and Specialist crit ranges. Use the + Boon / + Bane buttons for situational modifiers.</p>
+  </section>
+
+  {{#if isFrogTosser}}
       <section class="choice-block path-resource-block">
         <h3>Frog Tosser — Frog Friend</h3>
         <div class="path-resource-line"><strong>Frog Status</strong><span class="path-resource-value">{{frogStatusLabel}}</span></div>
@@ -100,18 +128,6 @@
       </section>
       {{/if}}
 
-      {{#if isSwarmMaster}}<option value="swarmStrike" {{#if (eq system.attackStyle "swarmStrike")}}selected{{/if}}>Swarm Strike (Ranged)</option>{{/if}}
-        </select>
-      </label>
-      <div class="combat-buttons">
-        <button type="button" data-attack="normal">Attack</button>
-        <button type="button" data-attack="boon">Attack + Boon</button>
-        <button type="button" data-attack="bane">Attack + Bane</button>
-      </div>
-    </div>
-    <p class="rules-note">Attack Style lets the sheet apply only clear, context-free bonuses such as training, Mole claws, Barbarian large weapons, polearms, mounted ranged attacks, and Specialist crit ranges. Use the + Boon / + Bane buttons for situational modifiers.</p>
-  </section>
-
   <section class="status-panel">
     <div class="roll-bar"><button type="button" data-roll="d6">1d6 Check</button><button type="button" data-roll="boon">Boon</button><button type="button" data-roll="bane">Bane</button></div>
     <div class="predator-status status-dashboard">
@@ -121,37 +137,21 @@
     </div>
     {{#if automaticAbilityNotes}}<label>Automatic Ability Effects<textarea class="reference-text compact-reference" readonly>{{automaticAbilityNotes}}</textarea></label>{{/if}}
     {{#if itemSceneEffectsText}}<div class="active-sammich"><strong>Item Scene Effects: {{itemSceneEffectsText}}</strong><button type="button" data-clear-item-scene-effects>Clear at End of Scene</button></div>{{/if}}
-    {{#if system.poisonActive}}<div class="danger-status"><strong>POISONED:</strong> 1 Bane on all actions except Armor and Miraculous Saves. Attack rolls apply this automatically.</div>{{/if}}
-    {{#if system.poisonTerminal}}<div class="danger-status"><strong>TERMINAL POISON:</strong> cannot be cured; death occurs on the next sleep.</div>{{/if}}
+    {{#if system.poisonActive}}<div class="danger-status"><strong>POISONED:</strong> {{system.poisonMarks}} Poison Mark(s). Lose that much Karma at the beginning of each scene. Poison Day {{system.poisonDays}}; a Daily Poison Save may be attempted once each day.</div>{{/if}}
+    {{#if system.poisonDead}}<div class="danger-status"><strong>POISON — DECEASED:</strong> this critter remained Poisoned through the end of the third day and perished in their sleep.</div>{{/if}}
     {{#if supplyEffectsText}}<label>Travel Penalties<textarea class="reference-text compact-reference" readonly>{{supplyEffectsText}}</textarea></label>{{/if}}
-    {{#if brokenSpiritsActive}}<label>Broken Spirits — Lost Inclination<select name="system.suppressedInclination">{{#each suppressedInclinationOptions}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/if}}
+    {{#if brokenSpiritsActive}}<label>Hollow — Lost Inclination<select name="system.suppressedInclination">{{#each suppressedInclinationOptions}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/if}}
     {{#if damagedEquipmentCritVulnerable}}<div class="danger-status"><strong>DAMAGED EQUIPMENT:</strong> Armor was already 6+, so enemies crit you on 5+ until you rest at a Safe Zone.</div>{{/if}}
   </section>
 
-  <section class="resource-row">
-    <label class="resource-card">
-      <b class="resource-title">Karma</b>
-      <span class="counter"><button type="button" data-adjust="karma" data-delta="-1">−</button><input class="wide-number" type="number" name="system.karma" value="{{system.karma}}"/><button type="button" data-adjust="karma" data-delta="1">+</button></span>
-    </label>
-    <label class="resource-card">
-      <b class="resource-title">Hero Dice</b>
-      <span class="counter"><button type="button" data-adjust="heroDice" data-delta="-1">−</button><input class="wide-number" type="number" name="system.heroDice" value="{{system.heroDice}}"/><button type="button" data-adjust="heroDice" data-delta="1">+</button></span>
-    </label>
-    <label class="resource-card resource-poison">
-      <b class="resource-title">Poison Marks</b>
-      <span class="counter"><button type="button" data-adjust="poisonMarks" data-delta="-1">−</button><input class="wide-number" type="number" name="system.poisonMarks" value="{{system.poisonMarks}}"/><button type="button" data-adjust="poisonMarks" data-delta="1">+</button></span>
-      <button class="resource-roll" type="button" data-roll="poison">Poison Save / Daily Save</button>
-    </label>
-  </section>
+
 
   <section class="sheet-body">
     <div class="tab" data-group="primary" data-tab="main">
 
       <section class="choice-block">
         <h3>Inclinations</h3>
-        {{#if inclinationsDisabled}}
-          <p class="rules-note">The Corrupted Adventurer Path cannot choose Inclinations.</p>
-        {{else}}
+        {{#if retiredInclinationNotice}}<div class="status-note">An obsolete Inclination was retired during the v0.24 update. Choose a replacement. Your previous choice is archived on the Actor.</div>{{/if}}
           <div class="two-col">
             <label>Inclination 1
               <select name="system.inclination1" data-reference-select="inclination1">
@@ -174,12 +174,25 @@
               <textarea class="reference-text compact-reference" readonly>{{inclination3Rules}}</textarea>
             </label>
           {{/if}}
-        {{/if}}
       </section>
 
       {{#if hasInclinationTools}}
       <section class="choice-block inclination-tools">
         <h3>Inclination Tools</h3>
+        <div class="path-action-grid">
+          {{#if hasSalescritter}}<button type="button" data-inclination-action="salescritter">Salescritter — Deception</button>{{/if}}
+          {{#if hasSneakAttack}}<button type="button" data-inclination-action="sneak">Sneak Attack — Confirm Surprise Hit</button>{{/if}}
+          {{#if hasBiter}}<button type="button" data-inclination-action="biter">Biter — Free Grapple Bite</button>{{/if}}
+          {{#if hasCallOfTheWild}}<button type="button" data-inclination-action="call-wild">Call of the Wild</button>{{/if}}
+          {{#if hasEvenTrade}}
+            {{#if evenTradeReady}}<button type="button" data-inclination-action="even-arm">Even Trade — Prime Boon</button>{{/if}}
+            {{#if evenTradeArmed}}<button type="button" data-inclination-action="even-cancel">Cancel Primed Boon</button>{{/if}}
+            {{#if evenTradeOwed}}<span class="status-note">Even Trade — next action owes a Bane</span>{{/if}}
+            {{#if evenTradeState}}<button type="button" data-inclination-action="even-manual">Record Trade on Manual Action</button>{{/if}}
+          {{/if}}
+        </div>
+        {{#if hasEvenTrade}}<p class="rules-note">Core checks, attacks and saves apply the primed Boon or owed Bane automatically. For a separately adjudicated action use the manual recording button. Scene transitions clear the trade.</p>{{/if}}
+        {{#if hasFamiliarScents}}<label>Familiar Scents — creature group<input name="system.familiarScentsGroup" type="text" value="{{system.familiarScentsGroup}}" placeholder="e.g. birds, fish, Critters"></label>{{/if}}
         {{#if hasMossPack}}
           <div class="path-resource-line"><strong>Moss Pack</strong><button type="button" data-inclination-action="moss-pack-start">Set Session Start — 6 Karma</button></div>
         {{/if}}
@@ -216,7 +229,24 @@
           </select>
           <textarea class="reference-text compact-reference" readonly>{{predatorAbilityRules}}</textarea>
         </label>
-        <p class="rules-note">Predator Abilities normally function only when your party wins the Predator Roll, unless the ability says otherwise.</p>
+        {{#if randomPredatorLabel}}<p class="status-note"><strong>Current random ability: {{randomPredatorLabel}}</strong> — {{randomPredatorRules}}</p>{{/if}}
+        <div class="path-action-grid">
+          {{#if hasStoneTouched}}
+          <button type="button" data-predator-action="stoneTouched" {{#unless stoneTouchedAvailable}}disabled{{/unless}}>Stone Touched — Random Stone</button>
+          <p class="rules-note">{{stoneTouchedStatus}} Usable stones: {{stoneTouchedCount}}.</p>
+          {{/if}}
+          {{#if hasCloseGap}}
+          <button type="button" data-predator-action="closeTheGap" {{#unless closeGapAvailable}}disabled{{/unless}}>Close the Gap — Target Far Enemy</button>
+          <p class="rules-note">{{closeGapStatus}}</p>
+          {{/if}}
+          {{#if hasCowboy}}
+          <button type="button" data-predator-action="rideEmCowboy" {{#unless cowboyAvailable}}disabled{{/unless}}>Ride ’em, Cowboy — Mount Target</button>
+          <p class="rules-note">{{cowboyStatus}}</p>
+          {{/if}}
+          {{#if cowboyMounted}}<button type="button" data-predator-action="cowboy-off">Thrown Off — Armor Save</button><button type="button" data-predator-action="cowboy-dismount">Dismount</button>{{/if}}
+        </div>
+        {{#if cowboyMounted}}<p class="status-note">Mounted on enemy. RR applies grappled modifiers and adjudicates dismounting.</p>{{/if}}
+        <p class="rules-note">Predator Abilities normally function only when your party wins the Predator Roll, unless the ability or Path says otherwise. Narrative abilities require RR confirmation.</p>
       </section>
 
       <section class="choice-block flaw-block">
@@ -245,13 +275,13 @@
         <div class="path-action-grid">
           <button type="button" data-warrior-action="shield-expertise" {{#unless shieldExpertiseReady}}disabled{{/unless}} {{#unless shieldIntact}}disabled{{/unless}}>Shield Expertise — Absorb 1 Strike</button>
           <button type="button" data-warrior-action="intercept">Intercept — Armor Save for Ally</button>
-          <button type="button" data-warrior-action="defensive-hero">Staying Alive — Defensive Hero Die</button>
+          <button type="button" data-warrior-action="shield-miraculous" {{#unless shieldIntact}}disabled{{/unless}}>Staying Alive — Shield Miraculous Save</button>
           <button type="button" data-warrior-action="not-today-break" {{#unless shieldNotTodayReady}}disabled{{/unless}} {{#unless shieldIntact}}disabled{{/unless}}>Not Today! — Break Shield</button>
           <button type="button" data-warrior-action="not-today-karma" {{#unless shieldNotTodayReady}}disabled{{/unless}} {{#unless shieldIntact}}disabled{{/unless}}>Not Today! — Spend 5 Karma</button>
           <button type="button" data-warrior-action="new-shield">New Shield / Restore Shield</button>
         </div>
         <p class="rules-note"><strong>Unmovable</strong> remains automatic: Shield Bearers can only make melee attacks, ignore all Banes on those attacks, cannot crit, and gain +1 Karma when the attack die shows 6.</p>
-        <p class="rules-note"><strong>Extra Defense</strong> is automatic while the shield is intact: Armor Saves gain a Boon, and a rolled 6 deals 1 Strike to the attacker. Target exactly one enemy before the save to apply that Strike automatically. <strong>Shield Expertise</strong> is once per scene. <strong>Intercept</strong> is unlimited; target the adjacent ally before rolling. <strong>Not Today!</strong> is once per scene and protects from all attack damage for a round; if the shield breaks, reflection is tracked manually because more than one attacker may be involved.</p>
+        <p class="rules-note"><strong>Extra Defense</strong> is automatic while the shield is intact: Armor Saves gain a Boon. On a 6, confirm that the attacker was in melee range before applying 1 Strike. <strong>Staying Alive:</strong> use the shield-assisted Miraculous Save button when your intact shield can help. <strong>Shield Expertise</strong> is once per scene. <strong>Intercept</strong> is unlimited; target the adjacent ally before rolling. <strong>Not Today!</strong> is once per scene and protects from all attack damage for a round; may be declared after damage is rolled, and may cover a suitable area/cleave attack. If the shield breaks, reflection is tracked manually because more than one attacker may be involved. A broken shield disables Extra Defense, Shield Expertise and Staying Alive.</p>
       </section>
       {{/if}}
 
@@ -269,7 +299,7 @@
 
       {{#if isHollowTongueHunter}}
       <section class="choice-block path-resource-block warrior-panel">
-        <h3>Hollow Tongue Hunter — Polearm & Jump</h3>
+        <h3>Hollow Hunter — Polearm & Jump</h3>
         {{#if hunterAirborne}}<div class="status-note"><strong>Airborne:</strong> out of reach until next turn. Crash Down is ready.</div>{{/if}}
         <div class="path-action-grid">
           <button type="button" data-warrior-action="polearm-approach">Polearm — Intercept Approach</button>
@@ -279,7 +309,7 @@
           <button type="button" data-warrior-action="crash" {{#unless hunterAirborne}}disabled{{/unless}}>Jump — Crash Down</button>
         </div>
         <p class="rules-note"><strong>Polearm Expert</strong> automatically grants its attack Boon when Polearm is selected. The reaction buttons remind the table when its free attacks apply; make the actual free attack with the normal Attack button so every current modifier is preserved. <strong>Nimble</strong> rolls the jumping Miraculous Save with its extra Boon. <strong>Jump</strong> tracks the airborne turn and resolves the automatic crit/confirm chain on Crash Down.</p>
-        <p class="rules-note"><strong>Legendary</strong> is automatic while a Hollow Tongue is in the encounter: +1 Boon to melee attacks, Armor Saves, and Miraculous Saves, plus +2 Boons to the party Predator Roll for each Hollow Tongue Hunter present.</p>
+        <p class="rules-note"><strong>Legendary</strong> is automatic while fighting Hollow Eyes or Hollow Tongues: +1 Boon to melee attacks, Armor Saves and Miraculous Saves, plus +2 Boons to the party Predator Roll per Hunter. <strong>Made for This:</strong> retain access to your Predator Ability even on a tied or lost Predator Roll.</p>
       </section>
       {{/if}}
 
@@ -317,7 +347,7 @@
           <button type="button" data-priest-action="blessing-reroll" {{#unless priestBlessingReady}}disabled{{/unless}}>Blessing Reroll — RR Approved {{#unless priestBlessingReady}}— Used Today{{/unless}}</button>
         </div>
         <p class="rules-note">Core EZD6 Miracle rules: the RR rolls Aloofness, then the Priest rolls 1–3 prayer dice. At least one prayer die must equal or beat the highest Aloofness die, but any prayer die showing 1 automatically fails the petition. Karma cannot be used. A Hero Die may reroll one prayer die. A sufficient offering may grant one full prayer reroll per day. A miracle cannot harm or damage another being, and only one miracle may be requested per scene/situation. The RR has final approval.</p>
-        <p class="rules-note"><strong>Fear No Evil:</strong> when this Priest is the party's Predator roller against a Hollow Tongue, +2 Boons are automatic. <strong>Righteous Fury:</strong> Karma remains available to the Priest against Hollow Tongues regardless of the Predator outcome.</p>
+        <p class="rules-note"><strong>Fear No Evil:</strong> when this Priest is the party's Predator roller against a Hollow Tongue, +2 Boons are automatic. <strong>Righteous Fury:</strong> Karma remains available to the Priest against The Hollow regardless of the Predator outcome, except when Scarred.</p>
       </section>
       {{/if}}
 
@@ -351,7 +381,7 @@
         {{/if}}
         <div class="path-resource-line"><strong>Additional Corruption Flaws</strong><span class="path-resource-value">{{system.corruptedFlawCount}}</span></div>
         <label>Describe Acquired Flaws<textarea name="system.corruptedAcquiredFlaws" placeholder="Record the new physical or narrative Flaws caused by corruption...">{{system.corruptedAcquiredFlaws}}</textarea></label>
-        <p class="rules-note"><strong>A Deal Made:</strong> choose one Corrupted Whisper Stone power. Corrupted characters cannot choose Inclinations.</p>
+        <p class="rules-note"><strong>A Deal Made:</strong> choose one Corrupted Whisper Stone power. Choose Inclinations using the normal character creation rules.</p>
         <p class="rules-note"><strong>Casting:</strong> the intended effect always works. The RR chooses the number of d6 based on complexity and power. Each remaining 1 causes 1 Strike of normal damage, adds a new Flaw, and gives the RR one complication affecting allies, enemies, or the environment. Karma cannot be used. If the effect needs to persist, the RR may require it to be Anchored using the core EZD6 casting rules; Anchoring is handled narratively rather than automated here.</p>
         <p class="rules-note"><strong>Just a Little More:</strong> unlike ordinary Corrupted Whisper Stone users, this Path may spend Hero Dice to reroll individual 1s, including multiple Hero Dice.</p>
         <p class="rules-note"><strong>Dancing with the Devil:</strong> Stone Armor Save and Stone Miraculous Save automatically accomplish the save, but resolve the casting risks normally.</p>
@@ -371,10 +401,11 @@
           <button type="button" data-moss-medic-action="absorption">Treat Poison — Absorption</button>
           <button type="button" data-moss-medic-action="regrowth" {{#unless mossRegrowthReady}}disabled{{/unless}}>Regrowth {{#unless mossRegrowthReady}}— Used{{/unless}}</button>
           <button type="button" data-moss-medic-action="prayer" {{#unless mossPrayerReady}}disabled{{/unless}}>Prayer {{#unless mossPrayerReady}}— Used{{/unless}}</button>
-          <button type="button" data-moss-medic-action="edible">Post Edible Healing</button>
+          <button type="button" data-moss-medic-action="edible" {{#if system.mossEdibleHealingPending}}disabled{{/if}}>Edible Healing — Spend 3 Moss</button>
         </div>
         {{#if poisonCurePending}}<div class="status-note"><strong>Absorption:</strong> Poison cure is pending after the next night's sleep.</div>{{/if}}
-        <p class="rules-note">For Heal with Moss or Absorption, target one Adventurer token. With no target selected, the Moss Medic targets themself. Safe Zones refill the bag to 6 uses. A night's sleep resets Regrowth and Prayer for the new day.</p>
+        {{#if system.mossEdibleHealingPending}}<div class="status-note">Moss meal prepared for the next Night Without Supplies.</div>{{/if}}
+        <p class="rules-note">Edible Healing spends three Moss uses when the Party is out of Supplies; resolve the night on the Party sheet. For Heal with Moss or Absorption, target one Adventurer token. With no target selected, the Moss Medic targets themself. Safe Zones refill the bag to 6 uses. A night's sleep resets Regrowth and Prayer for the new day.</p>
       </section>
       {{/if}}
 
@@ -417,8 +448,8 @@
           <button type="button" data-harvester-action="blood">Blood for Blood</button>
           <button type="button" data-harvester-action="poison-refill">Poison-Capable Harvest → Refill</button>
         </div>
-        <p class="rules-note">Weapon poison is consumed on a melee hit; a ranged attack consumes it even on a miss. For Bane poison, target exactly one enemy so the sheet can mark it automatically. Poison Removal is for use outside combat after the target has already failed their normal Poison Save. Tier 2 and Tier 3 Safe Zones refill the Poison Kit.</p>
-        <p class="rules-note"><strong>Questionable Ethics:</strong> Predator Rating is +2 against other Critters. This remains an RR/player-facing modifier because the system does not classify every enemy as a Critter.</p>
+        <p class="rules-note">Weapon poison is consumed on a melee hit; a ranged attack consumes it even on a miss. For Bane poison, target exactly one enemy so the sheet can mark it automatically. Poison Removal uses the Harvester’s own Poison Save outside combat after the target has failed theirs. The target is cured either way; on failure they lose 1 Strike. Tier 2 and Tier 3 Safe Zones refill the Poison Kit.</p>
+        <p class="rules-note"><strong>Questionable Ethics:</strong> When you are the Predator roller, gain two Boons against a Critter opponent. The GM must mark that NPC as a Critter.</p>
       </section>
       {{/if}}
 
@@ -479,11 +510,13 @@
 
       <section class="inventory-block">
         <div class="inventory-heading"><h3>Corrupted Whisper Stones</h3><span class="rules-note">Rare GM-selected stones. They are not depleted by use.</span></div>
+        {{#if system.corruptedStoneHollowed}}<p class="danger-status">HOLLOW EYES — RR takes control.</p>{{/if}}
+        {{#if system.corruptionPermanentLoss}}<p>Permanent Strikes lost to corruption: {{system.corruptionPermanentLoss}}. Additional Flaws: {{system.corruptedFlawCount}}.</p><label>Acquired Flaws<textarea name="system.corruptedAcquiredFlaws">{{system.corruptedAcquiredFlaws}}</textarea></label>{{/if}}
         {{#each corruptedWhisperStoneItems}}
           <article class="inventory-item">
             <div class="inventory-main"><strong>{{name}}</strong><p>{{description}}</p></div>
             <div class="inventory-actions">
-              <button type="button" data-item-use="{{id}}">Post / Use</button>
+              <button type="button" data-item-use="{{id}}">Cast</button>
               <button type="button" data-item-edit="{{id}}">Edit</button>
               <button type="button" data-item-delete="{{id}}">Delete</button>
             </div>
@@ -494,7 +527,7 @@
       <section class="inventory-block">
         <div class="inventory-heading"><h3>Sammiches</h3><span class="rules-note">Eating a second Sammich replaces the first effect for the day.</span></div>
         {{#if system.activeSammichName}}
-          <div class="active-sammich"><strong>Current: {{system.activeSammichName}}</strong><p>{{system.activeSammichEffect}}</p><div class="inventory-actions">{{#if hasSammichGyroAction}}<button type="button" data-sammich-action="gyro">Convert 3 Karma → 1 Hero Die</button>{{/if}}{{#if hasSammichHabeneroAction}}<button type="button" data-sammich-action="habenero">Extra Attack Risk Roll</button>{{/if}}<button type="button" data-clear-sammich>Clear at New Day</button></div></div>
+          <div class="active-sammich"><strong>Current: {{system.activeSammichName}}</strong><p>{{system.activeSammichEffect}}</p><div class="inventory-actions">{{#if hasSammichGyroAction}}<button type="button" data-sammich-action="gyro">Convert 3 Karma → 1 Hero Die</button>{{/if}}{{#if hasSammichHabeneroAction}}<button type="button" data-sammich-action="habenero">Extra Attack Risk Roll</button>{{/if}}{{#if hasPepperPanini}}<button type="button" data-sammich-action="pepper-panini">Pepper Panini — Bite</button>{{/if}}<button type="button" data-clear-sammich>Clear at New Day</button></div></div>
         {{else}}<div class="active-sammich muted"><strong>No active Sammich effect.</strong></div>{{/if}}
         {{#each sammichItems}}
           <article class="inventory-item">

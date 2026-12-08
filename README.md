@@ -1,44 +1,43 @@
-# Moss & Stone — Foundry VTT System
+# Moss & Stone — Framework Edition
 
-A community-built Foundry VTT system for **Moss & Stone**, a tabletop roleplaying game built on the **EZD6** rules engine.
+**v0.2.8 · Official v0.24 Items & Equipment test candidate**
 
-## Current source version
+A community Foundry VTT implementation of Moss & Stone, built on the EZD6 rules engine. Framework Edition carries forward the original game mechanics and adds a customizable presentation layer. It has its own system ID, `moss-and-stone-framework`, and can be installed alongside the [original Foundry system](https://github.com/GMBen4/moss-and-stone-foundry).
 
-**v1.9.1**
+## Features
 
-This release includes character sheets, path and species automation, Predator Rolls, Supplies and Safe Zones, Poison, Whisper Stones, Sammiches, Tinker Tools, path-specific helpers, combat automation, and Dice So Nice compatibility.
+- Adventurer, enemy, party, and item sheets, plus an Oracle tool.
+- Path and species automation, Predator Rolls, Supplies and Safe Zones, Poison, Whisper Stones, Sammiches, and Tinker Tools.
+- Combat and resource tracking, with optional Dice So Nice integration.
+- Seven preset themes and a custom theme designer for supported sheets and chat cards.
 
-## Installation
+## Installation (private test branch)
 
-Use the supplied `moss-and-stone-v1.9.1-foundry-14.369.zip` and extract the `moss-and-stone` folder into your Foundry VTT `Data/systems/` directory, then restart Foundry.
+This is a test candidate, not a published Foundry release. While signed into GitHub, download the [v0.2.8 test branch archive](https://github.com/GMBen4/moss-and-stone-framework/archive/refs/heads/v0.2.8-items-equipment.zip). Stop Foundry, back up the test world's data, extract the archive and rename its top-level directory to `moss-and-stone-framework`. Install that directory under Foundry's `Data/systems/`, replacing the prior test system directory. Confirm that `Data/systems/moss-and-stone-framework/system.json` exists and restart Foundry. Use the existing Framework Edition test world or create a fresh one. This branch does not migrate original-edition worlds with a different system ID.
 
-The folder structure should look like:
+The Pass 1 and Pass 2 migrations remain intact. Retired Inclinations are archived on Actors and their slots made available for reselection; Heightened Senses migrates to Stone Touched. The Hollow Killer display name changes without changing its internal selection key. Existing Hollow Hunter actors retain their stable internal Path key; the former default Miraculous Save of 6 is migrated to 5 once, while other values are preserved. A manually customized 6 cannot be distinguished from the old default.
 
-```text
-Data/
-  systems/
-    moss-and-stone/
-      system.json
-      scripts/
-      styles/
-      templates/
-      assets/
-```
+## Themes and accessibility
 
-The manifest in this build still points to a v1.2.4 ZIP. Use the supplied v1.9.1 archive for manual installation until a matching download is published.
+Open **Configure Settings → System Settings** in a Framework Edition world.
 
-## Compatibility
+| Control | How it works |
+| --- | --- |
+| **Campaign Default Theme → Set Campaign Theme** | The GM selects a preset or custom theme. The designer sample previews changes locally. **Save** applies the default to players who inherit it. **Reset Woodland** restores the default palette in the designer. |
+| **My Theme & Accessibility → Customize My Theme** | Players and GMs can follow the campaign theme or choose a personal preset or custom palette. **Live theme preview** lets players see drafts on supported open sheets and chat cards. **Save** keeps the preference and **Cancel** discards the draft. |
+| **Custom theme** | Use the hue slider and color intensity slider to adjust the palette. Pick light or dark appearance and check the swatch, sample character sheet, and outcome indicators. |
+| **Accessibility** | High contrast, 1–3 px borders, 14–20 px text, and green/red, blue/orange, or monochrome outcome colors are personal settings. They apply even when the player inherits the campaign theme. |
 
-- Foundry VTT minimum: V14
-- Foundry VTT build listed as verified in the manifest: V14.369
-- Optional Dice So Nice integration is supported.
+Some legacy dialogs and native Foundry controls have limited theme coverage.
 
-## About the project
+## Compatibility and verification
 
-This repository contains a community Foundry VTT implementation intended to support play of Moss & Stone. Moss & Stone game content and terminology belong to their respective creator/rightsholder. EZD6 and related rules content belong to their respective creator/rightsholder.
+- Foundry VTT generation 14 is required. The supplied manifest lists V14.369 as its verified build.
+- The bundled Node tests cover palette contrast, settings registration, world inheritance, and personal overrides. Run them with `node --test tests/*.test.mjs`.
+- This is a showcase-ready pre-release. Live installation and gameplay on V14.369 still require validation.
 
-No blanket open-source license is asserted over third-party game text, terminology, or artwork contained in or referenced by this project.
+## Credits and permissions
 
-## Versioning
+The Foundry implementation is credited to Community Foundry Build. The [original Moss & Stone Foundry implementation](https://github.com/GMBen4/moss-and-stone-foundry) is maintained by GMBen4. The underlying [EZD6 rules engine](https://www.ezd6.com/) was created by Scotty “DM Scotty” McFarland.
 
-The first playtest-ready stable release was **v1.0.0**. This source snapshot comes from the supplied **v1.9.1** build for Foundry VTT V14.369.
+Moss & Stone game text and the bundled sheet-frame artwork remain subject to their respective rightsholders' terms. The archive supplies no redistribution license for those materials. The release is held privately pending documented permission and confirmation of the Moss & Stone creator and artwork credits.

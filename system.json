@@ -1,8 +1,8 @@
 {
-  "id": "moss-and-stone",
-  "title": "Moss and Stone for EZD6",
-  "description": "A lightweight Foundry VTT system for Moss and Stone layered on the EZD6 core rules.",
-  "version": "1.9.1",
+  "id": "moss-and-stone-framework",
+  "title": "Moss & Stone",
+  "description": "GMBen Framework implementation of Moss & Stone, updated for the official tabletop rules v0.24.",
+  "version": "0.2.8",
   "compatibility": {
     "minimum": "14",
     "verified": "14.369"
@@ -13,10 +13,12 @@
     }
   ],
   "esmodules": [
-    "scripts/moss-and-stone.js"
+    "scripts/moss-and-stone.js",
+    "scripts/themes.mjs"
   ],
   "styles": [
-    "styles/moss-and-stone.css"
+    "styles/moss-and-stone.css",
+    "styles/framework.css"
   ],
   "languages": [],
   "packs": [],
@@ -24,7 +26,15 @@
   "gridUnits": "ft",
   "primaryTokenAttribute": "strikes",
   "secondaryTokenAttribute": "karma",
-  "url": "https://github.com/GMBen4/moss-and-stone-foundry",
-  "manifest": "https://raw.githubusercontent.com/GMBen4/moss-and-stone-foundry/main/system.json",
-  "download": "https://github.com/GMBen4/moss-and-stone-foundry/releases/download/v1.2.4/moss-and-stone-v1.2.4.zip"
+  "flags": {
+    "gmben-framework": {
+      "version": "0.8.0",
+      "runtime": "0.7.0",
+      "legacy": "1.9.1",
+      "themePilot": "0.8.1-0.8.3-prototype"
+    }
+  },
+  "url": "https://github.com/GMBen4/moss-and-stone-framework",
+  "manifest": "https://raw.githubusercontent.com/GMBen4/moss-and-stone-framework/v0.2.8-items-equipment/system.json",
+  "download": "https://github.com/GMBen4/moss-and-stone-framework/archive/refs/heads/v0.2.8-items-equipment.zip"
 }

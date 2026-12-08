@@ -1,4 +1,4 @@
-.moss-and-stone.sheet.actor .window-content {
+.moss-and-stone-framework.sheet.actor .window-content {
   background: #e9eadc;
   padding: 8px;
   color: #20251f;
@@ -15,7 +15,7 @@
 .name { width: 100%; height: 42px; font-size: 26px; font-weight: 800; }
 .identity-grid, .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .stat-strip { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 6px; margin: 10px 0; }
-.stat-strip > div, .resource-row > label, .party-panel { background: rgba(93,112,82,.13); border: 1px solid #75806e; padding: 7px; border-radius: 4px; }
+.stat-strip > div, .resource-row > .resource-card, .party-panel { background: rgba(93,112,82,.13); border: 1px solid #75806e; padding: 7px; border-radius: 4px; }
 .stat-strip input { width: 45px; text-align: center; }
 .resource-row { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 6px; }
 .counter { display: inline-flex; align-items: center; gap: 3px; }
@@ -33,19 +33,19 @@
 .supply-counter input { width: 60px; text-align: center; font-size: 20px; }
 .moss-sheet button { background: #d8dac7; border: 1px solid #66725f; color: #20251f; }
 .moss-sheet button:hover { box-shadow: 0 0 4px #66725f; }
-.moss-and-stone .identity-grid select { width: 100%; min-height: 30px; }
-.moss-and-stone textarea.reference-text { min-height: 150px; resize: vertical; background: rgba(255,255,255,0.35); }
-.moss-and-stone textarea.path-reference { min-height: 300px; }
-.moss-and-stone .rules-note { font-size: 0.85em; opacity: 0.82; padding: 6px 8px; border-left: 3px solid currentColor; }
+.moss-and-stone-framework .identity-grid select { width: 100%; min-height: 30px; }
+.moss-and-stone-framework textarea.reference-text { min-height: 150px; resize: vertical; background: rgba(255,255,255,0.35); }
+.moss-and-stone-framework textarea.path-reference { min-height: 300px; }
+.moss-and-stone-framework .rules-note { font-size: 0.85em; opacity: 0.82; padding: 6px 8px; border-left: 3px solid currentColor; }
 
-.moss-and-stone .choice-block { margin: 10px 0; padding: 8px; border: 1px solid #75806e; border-radius: 5px; background: rgba(93,112,82,.08); }
-.moss-and-stone .choice-block h3 { margin: 0 0 6px; border-bottom: 1px solid #9aa394; padding-bottom: 4px; }
-.moss-and-stone .choice-block select { width: 100%; min-height: 30px; margin-top: 3px; }
-.moss-and-stone textarea.compact-reference { min-height: 92px; margin-top: 4px; }
-.moss-and-stone .flaw-controls { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
-.moss-and-stone .flaw-controls button { flex: 1; }
-.moss-and-stone .flaw-status { font-weight: 700; min-width: 105px; text-align: center; }
-.moss-and-stone button:disabled { opacity: .55; cursor: not-allowed; }
+.moss-and-stone-framework .choice-block { margin: 10px 0; padding: 8px; border: 1px solid #75806e; border-radius: 5px; background: rgba(93,112,82,.08); }
+.moss-and-stone-framework .choice-block h3 { margin: 0 0 6px; border-bottom: 1px solid #9aa394; padding-bottom: 4px; }
+.moss-and-stone-framework .choice-block select { width: 100%; min-height: 30px; margin-top: 3px; }
+.moss-and-stone-framework textarea.compact-reference { min-height: 92px; margin-top: 4px; }
+.moss-and-stone-framework .flaw-controls { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+.moss-and-stone-framework .flaw-controls button { flex: 1; }
+.moss-and-stone-framework .flaw-status { font-weight: 700; min-width: 105px; text-align: center; }
+.moss-and-stone-framework button:disabled { opacity: .55; cursor: not-allowed; }
 
 .status-panel { margin: 8px 0; display: grid; gap: 6px; }
 .predator-status { padding: 8px 10px; border: 1px solid #6f7e58; background: rgba(61,77,48,.12); border-radius: 5px; }
@@ -54,12 +54,12 @@
 .party-panel .roll-bar { flex-wrap: wrap; }
 
 /* v0.5.0 — Moss & Stone visual pass */
-.moss-and-stone.sheet.actor .window-content {
+.moss-and-stone-framework.sheet.actor .window-content {
   background: #44483f;
   padding: 7px;
 }
 
-.moss-and-stone .moss-sheet,
+.moss-and-stone-framework .moss-sheet,
 .moss-sheet {
   position: relative;
   background-color: #aaa58f;
@@ -98,7 +98,7 @@
 }
 
 .moss-sheet .stat-strip > div,
-.moss-sheet .resource-row > label,
+.moss-sheet .resource-row > .resource-card,
 .moss-sheet .party-panel,
 .moss-sheet .choice-block,
 .moss-sheet .combat-quickbar,
@@ -201,14 +201,14 @@
 }
 
 /* v0.7.0 item support */
-.moss-and-stone .inventory-block {
+.moss-and-stone-framework .inventory-block {
   margin: 12px 0;
   padding: 10px;
   border: 1px solid rgba(53, 67, 45, 0.65);
   border-radius: 8px;
   background: rgba(235, 232, 214, 0.82);
 }
-.moss-and-stone .inventory-heading {
+.moss-and-stone-framework .inventory-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -216,8 +216,8 @@
   border-bottom: 1px solid rgba(53, 67, 45, 0.35);
   margin-bottom: 8px;
 }
-.moss-and-stone .inventory-heading h3 { margin: 0 0 5px; }
-.moss-and-stone .inventory-item {
+.moss-and-stone-framework .inventory-heading h3 { margin: 0 0 5px; }
+.moss-and-stone-framework .inventory-item {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
   gap: 10px;
@@ -228,11 +228,11 @@
   background: rgba(255,255,255,0.48);
   border: 1px solid rgba(68, 76, 59, 0.25);
 }
-.moss-and-stone .inventory-item.is-drained { opacity: 0.62; filter: grayscale(.35); }
-.moss-and-stone .inventory-main p { margin: 5px 0 0; white-space: pre-line; }
-.moss-and-stone .inventory-actions { display: flex; flex-direction: column; gap: 4px; min-width: 82px; }
-.moss-and-stone .inventory-actions button { width: 100%; }
-.moss-and-stone .item-state {
+.moss-and-stone-framework .inventory-item.is-drained { opacity: 0.62; filter: grayscale(.35); }
+.moss-and-stone-framework .inventory-main p { margin: 5px 0 0; white-space: pre-line; }
+.moss-and-stone-framework .inventory-actions { display: flex; flex-direction: column; gap: 4px; min-width: 82px; }
+.moss-and-stone-framework .inventory-actions button { width: 100%; }
+.moss-and-stone-framework .item-state {
   display: inline-block;
   margin-left: 6px;
   padding: 1px 5px;
@@ -242,29 +242,29 @@
   font-weight: 700;
   letter-spacing: .04em;
 }
-.moss-and-stone .active-sammich {
+.moss-and-stone-framework .active-sammich {
   margin: 8px 0;
   padding: 8px;
   border-left: 4px solid #526848;
   background: rgba(201, 215, 184, .5);
 }
-.moss-and-stone .active-sammich p { white-space: pre-line; margin: 5px 0; }
-.moss-and-stone .active-sammich.muted { opacity: .7; }
-.moss-and-stone .empty-inventory { font-style: italic; opacity: .7; }
-.moss-and-stone .legacy-items { margin-top: 8px; }
-.moss-and-stone .legacy-items textarea { min-height: 70px; }
-.moss-and-stone.moss-item-sheet .item-content { padding: 12px; }
-.moss-and-stone.moss-item-sheet .item-content > label { display: block; margin: 8px 0; }
-.moss-and-stone.moss-item-sheet .item-description { min-height: 230px; }
-.moss-and-stone.moss-item-sheet .item-type-title { font-weight: 700; opacity: .8; margin-top: 6px; }
-.moss-and-stone.moss-item-sheet .item-flags label { display: flex; gap: 6px; align-items: center; }
+.moss-and-stone-framework .active-sammich p { white-space: pre-line; margin: 5px 0; }
+.moss-and-stone-framework .active-sammich.muted { opacity: .7; }
+.moss-and-stone-framework .empty-inventory { font-style: italic; opacity: .7; }
+.moss-and-stone-framework .legacy-items { margin-top: 8px; }
+.moss-and-stone-framework .legacy-items textarea { min-height: 70px; }
+.moss-and-stone-framework.moss-item-sheet .item-content { padding: 12px; }
+.moss-and-stone-framework.moss-item-sheet .item-content > label { display: block; margin: 8px 0; }
+.moss-and-stone-framework.moss-item-sheet .item-description { min-height: 230px; }
+.moss-and-stone-framework.moss-item-sheet .item-type-title { font-weight: 700; opacity: .8; margin-top: 6px; }
+.moss-and-stone-framework.moss-item-sheet .item-flags label { display: flex; gap: 6px; align-items: center; }
 
 /* v0.9.0 — workflow and chat polish */
-.moss-and-stone .gm-tools-panel { text-align: left; }
-.moss-and-stone .gm-tools-panel > button { width: 100%; margin: 3px 0 6px; }
-.moss-and-stone .combat-roster { margin-top: 9px; border-top: 1px solid rgba(68,76,59,.35); padding-top: 7px; }
-.moss-and-stone .combat-roster h3 { margin: 0 0 5px; }
-.moss-and-stone .combat-roster-row {
+.moss-and-stone-framework .gm-tools-panel { text-align: left; }
+.moss-and-stone-framework .gm-tools-panel > button { width: 100%; margin: 3px 0 6px; }
+.moss-and-stone-framework .combat-roster { margin-top: 9px; border-top: 1px solid rgba(68,76,59,.35); padding-top: 7px; }
+.moss-and-stone-framework .combat-roster h3 { margin: 0 0 5px; }
+.moss-and-stone-framework .combat-roster-row {
   display: grid;
   grid-template-columns: minmax(120px,1.25fr) .8fr .9fr .8fr;
   gap: 6px;
@@ -329,7 +329,7 @@
 .chat-message .moss-chat-table th { color: #394632; }
 
 @media (max-width: 700px) {
-  .moss-and-stone .combat-roster-row { grid-template-columns: 1fr 1fr; }
+  .moss-and-stone-framework .combat-roster-row { grid-template-columns: 1fr 1fr; }
 }
 
 
@@ -344,11 +344,11 @@
 }
 
 /* v0.12.0 — Path resource controls */
-.moss-and-stone .path-resource-line { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 9px; margin:6px 0; border:1px solid rgba(87,103,76,.45); border-radius:5px; background:rgba(255,255,255,.22); }
-.moss-and-stone .path-resource-value { font-size:1.15em; font-weight:800; }
-.moss-and-stone .path-action-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:7px 0; }
-.moss-and-stone .path-action-grid button:last-child { grid-column:1 / -1; }
-.moss-and-stone .status-note { margin:7px 0; padding:7px 9px; border-left:3px solid #6b7b59; background:rgba(255,255,255,.22); }
+.moss-and-stone-framework .path-resource-line { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 9px; margin:6px 0; border:1px solid rgba(87,103,76,.45); border-radius:5px; background:rgba(255,255,255,.22); }
+.moss-and-stone-framework .path-resource-value { font-size:1.15em; font-weight:800; }
+.moss-and-stone-framework .path-action-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:7px 0; }
+.moss-and-stone-framework .path-action-grid button:last-child { grid-column:1 / -1; }
+.moss-and-stone-framework .status-note { margin:7px 0; padding:7px 9px; border-left:3px solid #6b7b59; background:rgba(255,255,255,.22); }
 
 /* v1.1.0 — player-controlled roll resolution */
 .chat-message .moss-chat-actions {
@@ -383,7 +383,7 @@
 }
 
 /* v1.1.0 — Harvester coating should read as an active state, not passive text */
-.moss-and-stone .harvester-coating-pill {
+.moss-and-stone-framework .harvester-coating-pill {
   display: inline-block;
   min-width: 150px;
   padding: 5px 14px;
@@ -396,7 +396,7 @@
   text-transform: uppercase;
   letter-spacing: .035em;
 }
-.moss-and-stone .harvester-coating-pill.is-active {
+.moss-and-stone-framework .harvester-coating-pill.is-active {
   border-color: #2c641f;
   background: linear-gradient(#55b536, #3c9727);
   color: #fff;
@@ -547,7 +547,7 @@
 
 
 /* v1.3.8 — centered resource cards */
-.moss-sheet .resource-row > label.resource-card {
+.moss-sheet .resource-row > .resource-card {
   display: flex;
   flex-direction: column;
   align-items: center;

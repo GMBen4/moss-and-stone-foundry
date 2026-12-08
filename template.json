@@ -43,17 +43,16 @@
       "flawName": "",
       "flawUsed": false,
       "poisonActive": false,
-      "poisonTerminal": false,
       "predatorState": "",
       "karmaAvailable": true,
       "predatorAbilityActive": false,
       "supplyEffects": {
+        "starving": 0,
         "fatigued": false,
         "noAmmo": false,
         "damagedEquipment": false,
-        "brokenSpirits": false,
-        "faithless": false,
-        "hunger": 0
+        "hollow": false,
+        "brokenSpirits": false
       },
       "suppressedInclination": "",
       "damagedEquipmentCritVulnerable": false,
@@ -123,7 +122,29 @@
       "shieldExpertiseUsed": false,
       "shieldNotTodayUsed": false,
       "barbarianBloodlustPrimed": false,
-      "hunterAirborne": false
+      "hunterAirborne": false,
+      "poisonDays": 0,
+      "poisonDailySaveUsed": false,
+      "poisonDead": false,
+      "mossEdibleHealingPending": false,
+      "frogTargetTokenUuid": "",
+      "familiarScentsGroup": "",
+      "evenTradeState": "",
+      "stoneTouchedCombat": "",
+      "closeGapTarget": "",
+      "closeGapRound": "",
+      "cowboyTarget": "",
+      "cowboyCombat": "",
+      "randomPredatorAbility": "",
+      "randomPredatorCombat": "",
+      "crouchingCritterCombat": "",
+      "stoneTouchedItem": "",
+      "stoneTouchedApplied": "",
+      "sammichExtraHeroDice": 0,
+      "sammichHeroDiceOwed": 0,
+      "sammichHabeneroTurn": "",
+      "corruptionPermanentLoss": 0,
+      "corruptedStoneHollowed": false
     },
     "enemy": {
       "templates": [
@@ -137,7 +158,8 @@
       "harvesterPoisonBane": false,
       "frogPesterOwnerUuid": "",
       "frogPesterOwnerName": "",
-      "attacks": []
+      "attacks": [],
+      "isCritter": false
     },
     "party": {
       "templates": [
@@ -154,7 +176,7 @@
       "travelNotes": "",
       "predatorRoundStatus": "",
       "damagedEquipmentApplied": false,
-      "hungerStacks": 0
+      "starvingStacks": 0
     }
   },
   "Item": {

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+const hooks=new Map(),settings=new Map(),menus=new Map(),vals=new Map(),properties=new Map();
+globalThis.Hooks={once:(name,fn)=>hooks.set(name,fn)};
+class ApplicationV2{};globalThis.foundry={applications:{api:{ApplicationV2,HandlebarsApplicationMixin:Base=>class extends Base{}}},fields:{StringField:class{}}};
+globalThis.document={body:{style:{setProperty:(key,value)=>properties.set(key,value)}}};
+globalThis.game={ready:true,user:{isGM:true},settings:{register:(scope,key,cfg)=>{settings.set(key,cfg);vals.set(key,cfg.default);},registerMenu:(scope,key,cfg)=>menus.set(key,cfg),get:(scope,key)=>vals.get(key),set:async(scope,key,value)=>{vals.set(key,value);settings.get(key).onChange(value);}}};
+await import('../scripts/themes.mjs');hooks.get('init')();hooks.get('ready')();
+assert.equal(settings.get('liveThemePreview').config,true);assert.equal(settings.get('liveThemePreview').default,true);assert.equal(settings.get('liveThemePreview').scope,'user');assert.equal(settings.get('worldTheme').type,String);assert.equal(settings.get('worldTheme').scope,'world');assert.equal(settings.get('personalTheme').scope,'user');assert.equal(menus.get('worldThemeMenu').restricted,true);assert.equal(menus.get('personalThemeMenu').restricted,false);
+const ns='moss-and-stone-framework';const first=properties.get('--moss-fw-bg');await game.settings.set(ns,'worldTheme',JSON.stringify({theme:'custom',hue:48,saturation:60,mode:'dark'}));const worldBg=properties.get('--moss-fw-bg');assert.notEqual(worldBg,first);
+await game.settings.set(ns,'personalTheme',JSON.stringify({theme:'arcane',textSize:18,outcome:'mono'}));const personalBg=properties.get('--moss-fw-bg');assert.notEqual(personalBg,worldBg);assert.equal(properties.get('--moss-fw-font-size'),'18px');assert.equal(properties.get('--moss-fw-success'),properties.get('--moss-fw-failure'));
+await game.settings.set(ns,'worldTheme',JSON.stringify({theme:'minimal-light'}));assert.equal(properties.get('--moss-fw-bg'),personalBg);
+await game.settings.set(ns,'personalTheme',JSON.stringify({theme:'world',textSize:18}));assert.notEqual(properties.get('--moss-fw-bg'),personalBg);assert.equal(properties.get('--moss-fw-font-size'),'18px');console.log('PASS: mock setting registration, world inheritance, personal override, update callbacks, reset, outcome colors and text size');
+const {sliderVisuals}=await import('../scripts/themes.mjs');assert.equal(sliderVisuals({hue:69}).hue,'hsl(69, 100%, 50%)');assert.equal(sliderVisuals({hue:240}).vibrant,'hsl(240, 65%, 50%)');console.log('PASS: slider gradient endpoints and hue swatch');

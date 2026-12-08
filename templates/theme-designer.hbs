@@ -1,0 +1,25 @@
+<div class="moss-theme-form">
+  {{#if isWorld}}<p>Set the campaign default. Players may override it. Only saving publishes changes to other clients.</p>{{else}}<p>Choose your own theme or follow the GM's campaign default. Changes preview live on your open sheets; save to keep them.</p>{{/if}}
+  <label>Theme <select name="theme">{{#each choices}}<option value="{{value}}">{{label}}</option>{{/each}}</select></label>
+  <section class="moss-theme-controls" data-custom hidden>
+    <label class="moss-slider-label"><span>Color hue</span><span class="moss-slider-value"><span class="moss-hue-swatch" aria-hidden="true"></span><output data-value="hue"></output></span><input type="range" name="hue" min="0" max="359" step="1" class="moss-color-range moss-hue-range"/><span class="moss-slider-ticks" aria-hidden="true"><span>Red</span><span>Yellow</span><span>Green</span><span>Cyan</span><span>Blue</span><span>Purple</span><span>Red</span></span></label>
+    <label class="moss-slider-label"><span>Color intensity</span><output data-value="saturation"></output><input type="range" name="saturation" min="0" max="65" step="1" class="moss-color-range moss-saturation-range"/><span class="moss-slider-ticks" aria-hidden="true"><span>Muted</span><span>Vibrant</span></span></label>
+    <div class="moss-mode-controls" role="group" aria-label="Appearance"><span>Appearance</span><div class="moss-mode-buttons"><button type="button" data-theme-mode="dark" aria-pressed="false">Dark theme</button><button type="button" data-theme-mode="light" aria-pressed="false">Light theme</button></div><input type="hidden" name="mode"/></div>
+  </section>
+  {{#unless isWorld}}
+  <section class="moss-theme-controls">
+    <h3>Accessibility — always personal</h3>
+    <label class="moss-theme-check"><input type="checkbox" name="highContrast"/> High contrast</label>
+    <label>Border thickness <output data-value="border"></output><input type="range" name="border" min="1" max="3" step="1"/></label>
+    <label>Text size <output data-value="textSize"></output><input type="range" name="textSize" min="14" max="20" step="1"/></label>
+    <label>Outcome colors <select name="outcome"><option value="standard">Green / Red</option><option value="alternative">Blue / Orange</option><option value="mono">Monochrome</option></select></label>
+  </section>
+  {{/unless}}
+  <section class="moss-theme-preview" aria-label="Theme preview">
+    <h3>Preview — <span data-active-theme></span></h3>
+    <div class="moss-preview-stats"><div>Strikes<strong>3 / 3</strong></div><div>Karma<strong>4</strong></div><div>Hero Dice<strong>1</strong></div></div>
+    <div class="moss-preview-tabs" aria-hidden="true"><span>Character</span><span>Abilities</span><span>Gear</span><span>Notes</span></div><div class="moss-preview-panel"><label>Adventurer</label><div class="moss-preview-field">Character Name</div><div class="moss-preview-accent">Attack · Boon · Bane</div></div>
+    <div class="moss-preview-outcomes"><span class="moss-preview-success">✓ SUCCESS</span><span class="moss-preview-failure">✕ FAILURE</span></div>
+  </section>
+  <div class="moss-theme-actions"><button type="button" data-theme-action="reset">{{#if isWorld}}Reset Woodland{{else}}Reset to World Default{{/if}}</button><button type="button" data-theme-action="cancel">Cancel</button><button type="button" data-theme-action="save">Save</button></div>
+</div>

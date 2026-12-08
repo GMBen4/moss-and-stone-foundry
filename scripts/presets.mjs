@@ -1,0 +1,93 @@
+export const PRESETS = Object.freeze({
+  "slate": {
+    "bg": "#20252e",
+    "panel": "#303947",
+    "field": "#161b23",
+    "border": "#536176",
+    "accent": "#506b88",
+    "text": "#e6edf5",
+    "muted": "#b4c0d0",
+    "success": "#a5e3b9",
+    "failure": "#ffb1b1",
+    "focus": "#a9d6ff",
+    "accent-text": "#ffffff"
+  },
+  "parchment": {
+    "bg": "#e9dfc7",
+    "panel": "#d9c9a6",
+    "field": "#f9f1df",
+    "border": "#9c825b",
+    "accent": "#805c36",
+    "text": "#382c20",
+    "muted": "#66523c",
+    "success": "#215c34",
+    "failure": "#912c29",
+    "focus": "#704016",
+    "accent-text": "#ffffff"
+  },
+  "arcane": {
+    "bg": "#20192d",
+    "panel": "#352846",
+    "field": "#171120",
+    "border": "#6e578e",
+    "accent": "#7653a2",
+    "text": "#f0e5ff",
+    "muted": "#c0afd7",
+    "success": "#a5e3b9",
+    "failure": "#ffb1b1",
+    "focus": "#d5b9ff",
+    "accent-text": "#ffffff"
+  },
+  "starship": {
+    "bg": "#111e2b",
+    "panel": "#1c3548",
+    "field": "#0a1520",
+    "border": "#326680",
+    "accent": "#237e99",
+    "text": "#d5f5ff",
+    "muted": "#91c2d3",
+    "success": "#a5e3b9",
+    "failure": "#ffb1b1",
+    "focus": "#8feaff",
+    "accent-text": "#ffffff"
+  },
+  "dread": {
+    "bg": "#221c1c",
+    "panel": "#382828",
+    "field": "#181111",
+    "border": "#754848",
+    "accent": "#883c3c",
+    "text": "#f1e5df",
+    "muted": "#c6aaa4",
+    "success": "#a5e3b9",
+    "failure": "#ffb1b1",
+    "focus": "#ffb8a4",
+    "accent-text": "#ffffff"
+  },
+  "woodland": {
+    "bg": "#202b22",
+    "panel": "#344638",
+    "field": "#172019",
+    "border": "#627959",
+    "accent": "#557c49",
+    "text": "#edf2df",
+    "muted": "#b9c6a8",
+    "success": "#a5e3b9",
+    "failure": "#ffb1b1",
+    "focus": "#d0e7a8",
+    "accent-text": "#ffffff"
+  },
+  "minimal-light": {
+    "bg": "#f1f3f6",
+    "panel": "#e1e6ec",
+    "field": "#ffffff",
+    "border": "#9aa8b8",
+    "accent": "#385d84",
+    "text": "#253445",
+    "muted": "#536475",
+    "success": "#215c34",
+    "failure": "#912c29",
+    "focus": "#245f95",
+    "accent-text": "#ffffff"
+  }
+});

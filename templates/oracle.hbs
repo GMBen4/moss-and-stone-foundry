@@ -6,6 +6,40 @@
     </div>
   </header>
 
+  {{#if hasParty}}
+  <section class="oracle-section">
+    <h3>Predator Round</h3>
+    <p class="oracle-note">Uses the highest Predator Rating among Adventurers and NPCs in the active Combat Encounter. Adventurers still act first; this controls Karma and Predator Ability access.</p>
+    <div class="oracle-rewards">
+      <button type="button" data-oracle-party-action="guarantee-predator">Guarantee Win — Spend Hero Die</button>
+      <button type="button" data-oracle-party-action="predator-round">Resolve Predator Round</button>
+    </div>
+    <div class="predator-status">{{predatorRoundLabel}}</div>
+  </section>
+
+  <section class="oracle-section">
+    <h3>GM Scene Tools</h3>
+    <div class="oracle-rewards">
+      <button type="button" data-oracle-party-action="combat-summary">Post Encounter Snapshot</button>
+      <button type="button" data-oracle-party-action="end-scene">Start New Scene</button>
+      <button type="button" data-oracle-party-action="identify-stones">Identify Party Whisper Stones</button>
+    </div>
+    <p class="oracle-note">Start New Scene clears scene-limited effects and applies Poison Karma loss to Adventurers on the current scene. Whisper Stone identification requires a Tier 2 or Tier 3 Safe Zone.</p>
+    {{#if hasActiveCombat}}
+    <div class="combat-roster">
+      <h4>Active Encounter</h4>
+      {{#each combatRoster}}
+      <div class="combat-roster-row"><strong>{{name}}</strong><span>{{typeLabel}}</span><span>Strikes {{strikes}} / {{maxStrikes}}</span><span>Predator {{predatorDice}}d6</span></div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </section>
+  {{else}}
+  <section class="oracle-section">
+    <p class="oracle-empty">Create a Party Actor to enable Predator Round and GM Scene controls.</p>
+  </section>
+  {{/if}}
+
   <section class="oracle-section">
     <h3>Adventurers</h3>
     <div class="oracle-list">
@@ -13,7 +47,7 @@
       <div class="oracle-row oracle-pc-row">
         <button type="button" class="oracle-actor" data-oracle-open-token="{{tokenId}}" title="Open {{name}}">
           <img src="{{img}}" alt="">
-          <span class="oracle-actor-text"><strong>{{name}}</strong>{{#if path}}<small>{{path}}</small>{{/if}}</span>
+          <span class="oracle-actor-text"><strong>{{name}}</strong>{{#if path}}<small>{{path}}</small>{{/if}}{{#if poisonActive}}<small>Poison: {{poisonMarks}} mark(s) • Day {{poisonDays}}</small>{{/if}}</span>
         </button>
         <div class="oracle-strikes"><span>Strikes</span><strong>{{strikes}} / {{maxStrikes}}</strong></div>
         <div class="oracle-rewards">
